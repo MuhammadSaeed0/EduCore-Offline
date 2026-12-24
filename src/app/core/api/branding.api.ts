@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import {
   BrandingDensity,
   BrandingFont,
@@ -29,6 +29,9 @@ export interface BrandingSettings {
   /** The designs the platform allows the centre, and the one it opens in. */
   themes: ThemeChoice;
   themeSwitcherEnabled: boolean;
+  /** Offline copy: the stored pictures as `data:` URLs, since no server serves them. */
+  logoUrl?: string | null;
+  loginImageUrl?: string | null;
 }
 
 export interface GeneralInput {
@@ -99,6 +102,9 @@ export type BrandingTarget = number | null | 'platform';
 @Injectable({ providedIn: 'root' })
 export class BrandingApi {
   private readonly http = inject(HttpClient);
+  /** The last settings read or saved, for their pictures (offline copy). */
+  private last: BrandingSettings | null = null;
+  private readonly keep = tap((settings: BrandingSettings) => (this.last = settings));
 
   private base(centreId: BrandingTarget): string {
     if (centreId === 'platform') {
@@ -108,11 +114,11 @@ export class BrandingApi {
   }
 
   settings(centreId: BrandingTarget): Observable<BrandingSettings> {
-    return this.http.get<BrandingSettings>(this.base(centreId));
+    return this.http.get<BrandingSettings>(this.base(centreId)).pipe(this.keep);
   }
 
   update(centreId: BrandingTarget, input: BrandingInput): Observable<BrandingSettings> {
-    return this.http.put<BrandingSettings>(this.base(centreId), input);
+    return this.http.put<BrandingSettings>(this.base(centreId), input).pipe(this.keep);
   }
 
   setImage(
@@ -122,15 +128,22 @@ export class BrandingApi {
   ): Observable<BrandingSettings> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.put<BrandingSettings>(`${this.base(centreId)}/${image}`, form);
+    return this.http.put<BrandingSettings>(`${this.base(centreId)}/${image}`, form).pipe(this.keep);
   }
 
   removeImage(centreId: BrandingTarget, image: BrandingImage): Observable<BrandingSettings> {
-    return this.http.delete<BrandingSettings>(`${this.base(centreId)}/${image}`);
+    return this.http.delete<BrandingSettings>(`${this.base(centreId)}/${image}`).pipe(this.keep);
   }
 
   /** Where to show a stored picture: the centre's public URL, or the platform's copy. */
   imageUrl(centreId: BrandingTarget, image: BrandingImage, version: number): string {
+    if (centreId === null) {
+      // Offline copy: a page cannot fetch /api/centre/… with no server; use the stored picture.
+      const stored = image === 'logo' ? this.last?.logoUrl : this.last?.loginImageUrl;
+      if (stored) {
+        return stored;
+      }
+    }
     return centreId === null
       ? `/api/centre/${image}?v=${version}`
       : `${this.base(centreId)}/${image}?v=${version}`;

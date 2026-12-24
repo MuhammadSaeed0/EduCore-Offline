@@ -3,6 +3,7 @@ import { auditRoutes } from './audit';
 import { authRoutes } from './auth';
 import { backupRoutes } from './backup';
 import { billingRoutes } from './billing';
+import { brandingRoutes } from './branding';
 import { catalogRoutes } from './catalog';
 import { examRoutes } from './exams';
 import { expenseRoutes } from './expenses';
@@ -13,6 +14,7 @@ import { payrollRoutes } from './payroll';
 import { reportRoutes } from './reports';
 import { staffRoutes, teacherAccountRoutes } from './staff';
 import { Router } from './router';
+import { studentImportRoutes } from './student-import';
 import { studentRoutes } from './students';
 import { teacherPortalRoutes } from './teacher-portal';
 
@@ -21,8 +23,10 @@ export function buildRouter(): Router {
   const router = new Router();
   authRoutes(router);
   centreRoutes(router);
+  brandingRoutes(router);
   featureRoutes(router);
   catalogRoutes(router);
+  studentImportRoutes(router);
   studentRoutes(router);
   groupRoutes(router);
   attendanceRoutes(router);
