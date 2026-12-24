@@ -176,7 +176,7 @@ function readExam(ctx: RequestContext, input: Record<string, unknown>, errors: V
   return { title, heldOn: heldOn ?? '', maxScore: maxScore ?? 0 };
 }
 
-async function createExam(ctx: RequestContext, body: unknown): Promise<Result<unknown>> {
+export async function createExam(ctx: RequestContext, body: unknown): Promise<Result<unknown>> {
   const input = bodyOf(body);
   const errors = new ValidationErrors();
   const exam = readExam(ctx, input, errors);
@@ -212,7 +212,7 @@ async function createExam(ctx: RequestContext, body: unknown): Promise<Result<un
 }
 
 /** Changes the title, day or full mark; the group stays. */
-async function updateExam(
+export async function updateExam(
   ctx: RequestContext,
   id: number,
   body: unknown,

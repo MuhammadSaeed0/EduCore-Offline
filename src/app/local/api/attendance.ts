@@ -335,7 +335,7 @@ async function scan(
   return outcome('Present');
 }
 
-async function listSessions(
+export async function listSessions(
   ctx: RequestContext,
   groupId: number,
   from: string | null,

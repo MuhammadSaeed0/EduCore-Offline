@@ -1,4 +1,5 @@
 import { attendanceRoutes } from './attendance';
+import { auditRoutes } from './audit';
 import { authRoutes } from './auth';
 import { backupRoutes } from './backup';
 import { billingRoutes } from './billing';
@@ -13,6 +14,7 @@ import { reportRoutes } from './reports';
 import { staffRoutes, teacherAccountRoutes } from './staff';
 import { Router } from './router';
 import { studentRoutes } from './students';
+import { teacherPortalRoutes } from './teacher-portal';
 
 /** Every route of the local API. */
 export function buildRouter(): Router {
@@ -31,6 +33,8 @@ export function buildRouter(): Router {
   payrollRoutes(router);
   staffRoutes(router);
   teacherAccountRoutes(router);
+  teacherPortalRoutes(router);
+  auditRoutes(router);
   backupRoutes(router);
   return router;
 }

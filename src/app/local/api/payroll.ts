@@ -286,7 +286,7 @@ interface TeacherStatement {
  * What each teacher earned in a month by their groups' rules, what was paid for that month and
  * what is left. Groups with sessions or charges in the month but no rule are listed apart.
  */
-async function statement(ctx: RequestContext, month: string) {
+export async function statement(ctx: RequestContext, month: string) {
   const next = addMonths(month, 1);
   const charges = new Map(
     (
