@@ -10,7 +10,12 @@ describe('local API: first run and sign-in', () => {
 
     const setup = await api.setUp('سنتر النور');
     expect(setup.status).toBe(201);
-    expect(setup.body).toMatchObject({ fullName: 'مدير السنتر', roles: ['Manager'] });
+    // The first account is the owner, the master manager of this copy.
+    expect(setup.body).toMatchObject({
+      fullName: 'مدير السنتر',
+      roles: ['Manager'],
+      managerLevel: 'owner',
+    });
 
     const centre = await api.get('/api/centre');
     expect(centre.status).toBe(200);
@@ -72,6 +77,7 @@ describe('local API: first run and sign-in', () => {
     expect(login.body).toMatchObject({
       phone: '01000000001',
       permissions: expect.arrayContaining(['payments']),
+      managerLevel: 'owner',
     });
     expect((await api.get('/api/auth/session')).body).toMatchObject({ authenticated: true });
   });

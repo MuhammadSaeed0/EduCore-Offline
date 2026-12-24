@@ -328,6 +328,22 @@ const steps: readonly string[] = [
     created_at TEXT NOT NULL
   );
   `,
+  // 2: the first manager owns the copy; master managers; job titles for employees.
+  `
+  CREATE TABLE staff_titles (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    normalized_name TEXT NOT NULL UNIQUE,
+    permissions INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  ALTER TABLE users ADD COLUMN manager_level INTEGER NOT NULL DEFAULT 0 CHECK (manager_level IN (0, 1, 2));
+  ALTER TABLE users ADD COLUMN title_id INTEGER REFERENCES staff_titles (id);
+  UPDATE users SET manager_level = 2 WHERE id = (
+    SELECT id FROM users WHERE role = 'Manager' ORDER BY is_active DESC, created_at, id LIMIT 1
+  );
+  CREATE UNIQUE INDEX ux_users_owner ON users (manager_level) WHERE manager_level = 2;
+  `,
 ];
 
 /** The schema version this build of the app writes. */

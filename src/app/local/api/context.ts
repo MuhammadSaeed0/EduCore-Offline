@@ -13,7 +13,12 @@ export interface SessionUser {
   permissions: number;
   teacherId: number | null;
   showStudentPhones: boolean;
+  /** For a manager: 0 an ordinary manager, 1 a master manager, 2 the owner (the first manager). */
+  managerLevel: ManagerLevel;
 }
+
+export type ManagerLevel = 0 | 1 | 2;
+export const managerLevelKeys = ['manager', 'master', 'owner'] as const;
 
 /** Who did something: kept on payments, receipts and the audit trail. */
 export interface Actor {

@@ -9,7 +9,7 @@ export const maxLoginLength = 256;
 export const maxPasswordLength = 128;
 
 const userColumns = `id, full_name, email, phone, role, permissions, teacher_id, show_student_phones,
-  is_active, security_stamp`;
+  is_active, security_stamp, manager_level`;
 
 /** The account a sign-in box value names (an e-mail or a phone), active or not. */
 export async function findForLogin(
@@ -113,12 +113,18 @@ export interface NewAccount {
   now: string;
 }
 
-/** Adds an account whose details were checked; returns its id. */
+/**
+ * Adds an account whose details were checked; returns its id. The first manager becomes the
+ * owner: only they make master managers, and nobody can change their account.
+ */
 export async function insertAccount(db: SqlExecutor, account: NewAccount): Promise<number> {
+  const owner =
+    account.role === 'Manager' &&
+    !(await db.get('SELECT 1 AS found FROM users WHERE manager_level = 2'));
   const result = await db.run(
     `INSERT INTO users (full_name, email, normalized_email, phone, role, password_hash, permissions,
-       teacher_id, show_student_phones, is_active, security_stamp, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+       teacher_id, show_student_phones, is_active, security_stamp, created_at, manager_level)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
     [
       account.profile.fullName,
       account.profile.email,
@@ -131,6 +137,7 @@ export async function insertAccount(db: SqlExecutor, account: NewAccount): Promi
       account.showStudentPhones ? 1 : 0,
       randomToken(),
       account.now,
+      owner ? 2 : 0,
     ],
   );
   return result.lastId;

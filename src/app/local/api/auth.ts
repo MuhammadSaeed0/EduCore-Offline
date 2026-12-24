@@ -8,7 +8,7 @@ import {
   setPassword,
 } from './accounts';
 import { keepingChanges } from './backend';
-import type { RequestContext, SessionUser } from './context';
+import { managerLevelKeys, type RequestContext, type SessionUser } from './context';
 import { ApiResponse, created, noContent, ok, problem, validationProblem } from './http';
 import { verifyPassword } from './passwords';
 import { everything, permissionKeys } from './permissions';
@@ -28,6 +28,7 @@ export interface CurrentUserResponse {
   roles: string[];
   isPlatformAdmin: boolean;
   permissions: string[];
+  managerLevel: 'owner' | 'master' | 'manager' | null;
 }
 
 export function currentUser(user: SessionUser): CurrentUserResponse {
@@ -41,6 +42,7 @@ export function currentUser(user: SessionUser): CurrentUserResponse {
     roles: [user.role],
     isPlatformAdmin: false,
     permissions: permissionKeys(mask),
+    managerLevel: user.role === 'Manager' ? managerLevelKeys[user.managerLevel] : null,
   };
 }
 
@@ -179,6 +181,7 @@ async function firstRun(ctx: RequestContext, body: unknown): Promise<ApiResponse
       permissions: everything,
       teacherId: null,
       showStudentPhones: false,
+      managerLevel: 2,
     }),
   );
 }

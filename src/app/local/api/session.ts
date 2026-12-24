@@ -1,5 +1,5 @@
 import type { SqlExecutor } from '../db/sql';
-import type { Role, SessionStore, SessionUser } from './context';
+import type { ManagerLevel, Role, SessionStore, SessionUser } from './context';
 
 interface UserRow {
   id: number;
@@ -12,6 +12,7 @@ interface UserRow {
   show_student_phones: number;
   is_active: number;
   security_stamp: string;
+  manager_level: ManagerLevel;
 }
 
 /**
@@ -28,7 +29,7 @@ export async function readSessionUser(
   }
   const row = await db.get<UserRow>(
     `SELECT id, full_name, email, phone, role, permissions, teacher_id, show_student_phones,
-            is_active, security_stamp
+            is_active, security_stamp, manager_level
      FROM users WHERE id = ?`,
     [session.userId],
   );
@@ -48,6 +49,7 @@ export function toSessionUser(row: UserRow): SessionUser {
     permissions: row.permissions,
     teacherId: row.teacher_id,
     showStudentPhones: row.show_student_phones === 1,
+    managerLevel: row.role === 'Manager' ? row.manager_level : 0,
   };
 }
 
