@@ -1,3 +1,4 @@
+import { attendanceRoutes } from './attendance';
 import { authRoutes } from './auth';
 import { backupRoutes } from './backup';
 import { catalogRoutes } from './catalog';
@@ -16,6 +17,7 @@ export function buildRouter(): Router {
   catalogRoutes(router);
   studentRoutes(router);
   groupRoutes(router);
+  attendanceRoutes(router);
   backupRoutes(router);
   return router;
 }
