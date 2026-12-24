@@ -314,7 +314,7 @@ async function update(ctx: RequestContext, body: unknown): Promise<Result<unknow
     set('layout', s.general.layout);
     set('login_style', s.general.loginStyle);
     set('receipt_footer', s.general.footer);
-    changed['general'] = {
+    changed['General'] = {
       layout: layoutNames[s.general.layout],
       loginStyle: loginStyleNames[s.general.loginStyle],
       receiptFooter: s.general.footer,
@@ -324,7 +324,7 @@ async function update(ctx: RequestContext, body: unknown): Promise<Result<unknow
     set('primary_color', s.colors.primary);
     set('primary_hover_color', s.colors.hover);
     set('accent_color', s.colors.accent);
-    changed['colors'] = {
+    changed['Colors'] = {
       primaryColor: s.colors.primary,
       primaryHoverColor: s.colors.hover,
       accentColor: s.colors.accent,
@@ -337,7 +337,7 @@ async function update(ctx: RequestContext, body: unknown): Promise<Result<unknow
     set('page_color', t?.page ?? null);
     set('card_color', t?.card ?? null);
     set('border_color', t?.border ?? null);
-    changed['textColors'] = t
+    changed['TextColors'] = t
       ? {
           textColor: t.text,
           mutedTextColor: t.muted,
@@ -351,7 +351,7 @@ async function update(ctx: RequestContext, body: unknown): Promise<Result<unknow
     set('font', s.fonts.font);
     set('font_size', s.fonts.fontSize);
     set('line_height', s.fonts.lineHeight);
-    changed['fonts'] = {
+    changed['Fonts'] = {
       font: s.fonts.font === null ? null : fontNames[s.fonts.font],
       fontSize: s.fonts.fontSize,
       lineHeight: s.fonts.lineHeight,
@@ -361,7 +361,7 @@ async function update(ctx: RequestContext, body: unknown): Promise<Result<unknow
     set('radius', s.shape.radius);
     set('density', s.shape.density);
     set('shadow', s.shape.shadow);
-    changed['shape'] = {
+    changed['Shape'] = {
       radius: s.shape.radius,
       density: densityNames[s.shape.density],
       shadow: s.shape.shadow === null ? null : shadowNames[s.shape.shadow],

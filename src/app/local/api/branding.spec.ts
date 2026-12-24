@@ -1,3 +1,5 @@
+import { AuditItem } from '../../core/api/models';
+import { describeAudit } from '../../shared/audit';
 import { backendHarness } from '../testing/backend-harness';
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
@@ -84,10 +86,17 @@ describe('local API: the branding editor', () => {
       (await api.put('/api/branding', { general: { layout: 2, loginStyle: 1 } })).body,
     ).toMatchObject({ errors: { layout: ['not_in_plan'] } });
 
-    const actions = await api.db.all<{ action: string }>(
-      "SELECT action FROM audit_entries WHERE action = 'settings.branding_set'",
-    );
-    expect(actions).toHaveLength(2);
+    // Each entry holds the part that was saved, as the server records it, so the trail can say which.
+    const trail = (await api.get('/api/audit?area=settings')).body as { items: AuditItem[] };
+    const looks = trail.items.filter((i) => i.action === 'settings.branding_set');
+    expect(looks.map((i) => JSON.parse(i.details ?? 'null'))).toEqual([
+      { General: { layout: 'TopNav', loginStyle: 'Accent', receiptFooter: 'شكرًا لزيارتكم' } },
+      { Colors: { primaryColor: '#1d4ed8', primaryHoverColor: null, accentColor: null } },
+    ]);
+    expect(looks.map(describeAudit)).toEqual([
+      'التخطيط والدخول',
+      'الألوان الأساسية: \u2066#1d4ed8\u2069',
+    ]);
   });
 
   it('stores the logo and the sign-in picture, and shows them on every page', async () => {

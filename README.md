@@ -36,4 +36,5 @@ be made, and a new key pair invalidates every code issued before.
 
 ## Features
 
-[FEATURES.md](FEATURES.md) lists what the online platform does and what this copy carries over.
+[docs/FEATURES.md](docs/FEATURES.md) lists what the online platform does and what this copy
+carries over.
