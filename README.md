@@ -14,6 +14,26 @@ npx ng test         # unit tests (Vitest)
 npx ng build        # dist/EduCore-Offline/browser
 ```
 
+## Run on Windows
+
+- `EduCore-Test.cmd`: double-click it to open the seller's own copy, for trying things out with
+  test data. It serves the last build in `dist` (run `npm run build` after changing the code; it
+  builds once by itself if there is none) at http://localhost:41730/, with its data in
+  `%LOCALAPPDATA%\EduCore Offline\Test`.
+- `npm run package`: builds the copy that is sent to customers, `release/EduCore-Offline/` and
+  `release/EduCore-Offline-<date>.zip`. The customer extracts the ZIP and double-clicks
+  `EduCore.cmd`; `README.html` next to it explains every step in Arabic. The copy still needs an
+  activation code.
+
+Both run `launcher/server.ps1` with Windows PowerShell, so there is nothing to install: it serves
+the app to this computer only and opens it in a window of its own, in a Chrome (or Edge) profile of
+its own. The data lives in that profile, never in the app's files, so a ZIP always starts with an
+empty centre and the two copies never share data (different address, different profile; the
+customers' copy uses http://localhost:41731/ and `%LOCALAPPDATA%\EduCore Offline\App`). The
+launcher stops a few seconds after its window is closed, and opening it again while it runs brings
+the open window to the front. Keep `launcher/server.ps1` UTF-8 with a byte order mark, and the
+`.cmd` files ASCII with Windows line ends (`.gitattributes` keeps the line ends).
+
 ## Publish
 
 See [DEPLOY.md](DEPLOY.md): Cloudflare Pages for the files, Cloudflare Access so only customers'
