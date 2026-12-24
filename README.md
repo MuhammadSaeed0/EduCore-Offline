@@ -1,59 +1,39 @@
-# EduCoreOffline
+# EduCore Offline
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.4.
+A tuition-centre manager that runs entirely in the browser of one device: students, groups,
+attendance, payments and reports, stored in SQLite in the browser (OPFS). No server, no internet
+needed after the first visit; the app installs itself and works offline. Backups are files the
+manager downloads and can restore on another device.
 
-## Development server
-
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Develop
 
 ```bash
-ng generate component component-name
+npm ci
+npx ng serve        # http://localhost:4200
+npx ng test         # unit tests (Vitest)
+npx ng build        # dist/EduCore-Offline/browser
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Publish
+
+See [DEPLOY.md](DEPLOY.md): Cloudflare Pages for the files, Cloudflare Access so only customers'
+e-mail addresses can open the site.
+
+## Activation codes (seller only)
+
+Every copy is activated with a code that names the customer. Codes are signed with the seller's
+private key and checked in the app with the public key in `src/app/core/license-key.ts`.
 
 ```bash
-ng generate --help
+node scripts/license.mjs keygen                  # once: makes the key pair
+node scripts/license.mjs issue "Customer name"   # prints a code to send to the customer
+node scripts/license.mjs verify <code>           # checks a code
 ```
 
-## Building
+The private key lives in `~/.educore-license/private-key.pem` (or the path in
+`EDUCORE_LICENSE_KEY`). Never commit or share it, and keep a backup: without it no new codes can
+be made, and a new key pair invalidates every code issued before.
 
-To build the project run:
+## Features
 
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+[FEATURES.md](FEATURES.md) lists what the online platform does and what this copy carries over.

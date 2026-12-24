@@ -1,5 +1,7 @@
 @let result = lookup();
-@if (result === null) {
+@if (licensed() === false) {
+  <app-activation-page (activated)="activated()" />
+} @else if (result === null) {
   <p class="status page-status" role="status">جاري التحميل…</p>
 } @else {
   @switch (result.kind) {
@@ -8,6 +10,9 @@
     }
     @case ('setup') {
       <app-setup-page (done)="started()" />
+      @if (license(); as l) {
+        <p class="license-note muted" data-license>نسخة مرخصة لـ {{ l.name }}</p>
+      }
     }
     @case ('database') {
       <div class="database-problem">

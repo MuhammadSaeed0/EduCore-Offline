@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { BackupsApi, downloadName, saveFile } from '../../core/api/backups.api';
 import { LocalBackupStatus, LocalDataApi } from '../../core/api/local-data.api';
+import { LicenseService } from '../../core/license';
 import { PageReload } from '../../core/page-reload';
 import { failureText } from '../../shared/errors';
 import { formatDateTime } from '../../shared/format';
@@ -98,9 +99,17 @@ const restoreMessages: Record<string, string> = {
         </div>
       }
     </section>
+
+    @if (license(); as l) {
+      <section class="card" aria-labelledby="license-title">
+        <h2 id="license-title">الترخيص</h2>
+        <p data-license>نسخة مرخصة لـ {{ l.name }}، منذ {{ l.issued }}.</p>
+      </section>
+    }
   `,
 })
 export class DataExportComponent implements OnInit {
+  protected readonly license = inject(LicenseService).current;
   private readonly api = inject(BackupsApi);
   private readonly local = inject(LocalDataApi);
   private readonly page = inject(PageReload);

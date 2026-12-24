@@ -7,6 +7,8 @@ import { CentreLookup, CentreService, DatabaseProblem } from './core/centre.serv
 import { ThemeService } from './core/theme.service';
 import { Feature } from './core/features';
 import { SetupPage } from './pages/setup/setup.page';
+import { ActivationPage } from './pages/activation/activation.page';
+import { LicenseService } from './core/license';
 
 const problemMessages: Record<DatabaseProblem, string> = {
   unsupported:
@@ -18,7 +20,7 @@ const problemMessages: Record<DatabaseProblem, string> = {
 };
 
 @Component({
-  imports: [RouterOutlet, SetupPage],
+  imports: [RouterOutlet, SetupPage, ActivationPage],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -27,8 +29,12 @@ export class App implements OnInit {
   private readonly centres = inject(CentreService);
   private readonly title = inject(Title);
   private readonly router = inject(Router);
+  private readonly licenses = inject(LicenseService);
 
   protected readonly lookup = signal<CentreLookup | null>(null);
+  /** Null while the saved activation code is being checked. */
+  protected readonly licensed = signal<boolean | null>(null);
+  protected readonly license = this.licenses.current;
   protected readonly problemMessages = problemMessages;
 
   constructor() {
@@ -50,6 +56,21 @@ export class App implements OnInit {
   }
 
   ngOnInit(): void {
+    // Nothing opens, not even the data on this device, before the copy is activated.
+    void this.licenses.load().then((license) => {
+      this.licensed.set(license !== null);
+      if (license) {
+        this.openCentre();
+      }
+    });
+  }
+
+  protected activated(): void {
+    this.licensed.set(true);
+    this.openCentre();
+  }
+
+  private openCentre(): void {
     this.centres.current().subscribe((result) => this.show(result));
   }
 

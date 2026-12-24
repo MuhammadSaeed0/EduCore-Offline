@@ -5,6 +5,8 @@ import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { CentreService } from './core/centre.service';
+import { licenseStorageKey } from './core/license';
+import { testLicenseCode } from './testing/license';
 
 describe('App', () => {
   let http: HttpTestingController;
@@ -15,14 +17,21 @@ describe('App', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    localStorage.setItem(licenseStorageKey, testLicenseCode);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+  });
+
+  /** The centre is asked for once the saved activation code checked out. */
+  const centreRequest = () => vi.waitFor(() => http.expectOne('/api/centre'));
 
   async function render(respond: (req: ReturnType<HttpTestingController['expectOne']>) => void) {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    respond(http.expectOne('/api/centre'));
+    respond(await centreRequest());
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -54,11 +63,12 @@ describe('App', () => {
   it('opens the centre once the first-run setup is done', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    http
-      .expectOne('/api/centre')
-      .flush({ code: 'not_set_up' }, { status: 404, statusText: 'Not Found' });
+    (await centreRequest()).flush({ code: 'not_set_up' }, { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-license]')!.textContent!.trim()).toBe(
+      'نسخة مرخصة لـ سنتر الاختبار',
+    );
 
     const field = (id: string, value: string) => {
       const input = el.querySelector<HTMLInputElement>(`#${id}`)!;
@@ -98,6 +108,33 @@ describe('App', () => {
     expect(status.getAttribute('data-state')).toBe('database');
     expect(status.getAttribute('data-problem')).toBe('busy');
     expect(status.textContent).toContain('مفتوح في نافذة أو تبويب آخر');
+  });
+
+  it('asks for the activation code before opening anything', async () => {
+    localStorage.clear();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(el.querySelector('app-activation-page')).not.toBeNull());
+    http.expectNone('/api/centre');
+
+    const code = el.querySelector<HTMLTextAreaElement>('#activation-code')!;
+    code.value = 'EC1.wrong.code';
+    code.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('form.activation')!.dispatchEvent(new Event('submit'));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('.field-error')?.textContent).toContain('غير صحيح');
+    });
+    http.expectNone('/api/centre');
+
+    code.value = testLicenseCode;
+    code.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('form.activation')!.dispatchEvent(new Event('submit'));
+    (await centreRequest()).flush({ slug: 'local', name: 'سنتر النور', currency: 'EGP' });
+    await fixture.whenStable();
+    expect(el.querySelector('router-outlet')).not.toBeNull();
+    expect(localStorage.getItem(licenseStorageKey)).toBe(testLicenseCode);
   });
 
   it('shows an offline state when the API cannot be reached', async () => {
