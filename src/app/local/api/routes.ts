@@ -3,6 +3,7 @@ import { authRoutes } from './auth';
 import { backupRoutes } from './backup';
 import { billingRoutes } from './billing';
 import { catalogRoutes } from './catalog';
+import { examRoutes } from './exams';
 import { centreRoutes } from './centre';
 import { featureRoutes } from './features';
 import { groupRoutes } from './groups';
@@ -22,6 +23,7 @@ export function buildRouter(): Router {
   attendanceRoutes(router);
   billingRoutes(router);
   reportRoutes(router);
+  examRoutes(router);
   backupRoutes(router);
   return router;
 }
