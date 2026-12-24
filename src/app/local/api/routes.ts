@@ -10,6 +10,7 @@ import { featureRoutes } from './features';
 import { groupRoutes } from './groups';
 import { payrollRoutes } from './payroll';
 import { reportRoutes } from './reports';
+import { staffRoutes, teacherAccountRoutes } from './staff';
 import { Router } from './router';
 import { studentRoutes } from './students';
 
@@ -28,6 +29,8 @@ export function buildRouter(): Router {
   examRoutes(router);
   expenseRoutes(router);
   payrollRoutes(router);
+  staffRoutes(router);
+  teacherAccountRoutes(router);
   backupRoutes(router);
   return router;
 }
