@@ -22,9 +22,24 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "sqlite3.wasm",
+                "input": "node_modules/@sqlite.org/sqlite-wasm/dist",
+                "output": "/"
               }
             ],
-            "styles": ["src/styles.css"]
+            "styles": [
+              "src/themes/tokens.css",
+              "src/themes/tabler.css",
+              "src/themes/brightleaf.css",
+              "src/themes/urbix.css",
+              "src/themes/sneat.css",
+              "src/themes/shams.css",
+              "src/styles.css"
+            ],
+            "outputPath": "dist/EduCore-Offline",
+            "webWorkerTsConfig": "tsconfig.worker.json"
           },
           "configurations": {
             "production": {
@@ -41,6 +56,14 @@
                 }
               ],
               "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              },
               "serviceWorker": "ngsw-config.json"
             },
             "development": {

@@ -1,12 +1,70 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { DOCUMENT } from '@angular/common';
+import { Component, OnInit, effect, inject, signal } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { Router, RouterOutlet } from '@angular/router';
+import { applyBranding } from './core/branding';
+import { CentreLookup, CentreService, DatabaseProblem } from './core/centre.service';
+import { ThemeService } from './core/theme.service';
+import { Feature } from './core/features';
+import { SetupPage } from './pages/setup/setup.page';
+
+const problemMessages: Record<DatabaseProblem, string> = {
+  unsupported:
+    'هذا المتصفح لا يدعم حفظ البيانات على الجهاز. استخدم أحدث إصدار من Google Chrome أو Microsoft Edge.',
+  busy: 'البرنامج مفتوح في نافذة أو تبويب آخر. أغلقه ثم أعد تحميل هذه الصفحة.',
+  newer_schema:
+    'البيانات على هذا الجهاز من إصدار أحدث من البرنامج. أعد تحميل الصفحة ليتحدث البرنامج.',
+  failed: 'تعذر فتح البيانات على هذا الجهاز. أعد تحميل الصفحة.',
+};
 
 @Component({
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, SetupPage],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App {
-  protected readonly title = signal('EduCore-Offline');
+export class App implements OnInit {
+  private readonly centres = inject(CentreService);
+  private readonly title = inject(Title);
+  private readonly router = inject(Router);
+
+  protected readonly lookup = signal<CentreLookup | null>(null);
+  protected readonly problemMessages = problemMessages;
+
+  constructor() {
+    // The centre's colours, density and tab icon follow the loaded centre (defaults without one).
+    const doc = inject(DOCUMENT);
+    effect(() => applyBranding(doc, this.centres.centre()?.branding ?? null));
+    // The designs this centre may use, and whether staff may switch between them.
+    const theme = inject(ThemeService);
+    effect(() => {
+      const centre = this.centres.centre();
+      const choice = centre?.branding?.themes;
+      theme.configure({
+        scope: centre?.slug ?? null,
+        allowed: choice?.allowed ?? [],
+        default: choice?.default ?? 'tabler',
+        switcher: centre?.features?.includes(Feature.themeSwitcher) ?? false,
+      });
+    });
+  }
+
+  ngOnInit(): void {
+    this.centres.current().subscribe((result) => this.show(result));
+  }
+
+  /** The first run finished: the centre exists and its manager is signed in. */
+  protected started(): void {
+    this.centres.refresh().subscribe((result) => {
+      this.show(result);
+      void this.router.navigateByUrl('/');
+    });
+  }
+
+  private show(result: CentreLookup): void {
+    this.lookup.set(result);
+    if (result.kind === 'ok') {
+      this.title.setTitle(result.centre.name);
+    }
+  }
 }

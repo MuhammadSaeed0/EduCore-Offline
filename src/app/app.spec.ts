@@ -1,24 +1,108 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { CentreService } from './core/centre.service';
 
 describe('App', () => {
+  let http: HttpTestingController;
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-    })
-      .compileComponents();
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
+  afterEach(() => http.verify());
 
-  it('should render title', async () => {
+  async function render(respond: (req: ReturnType<HttpTestingController['expectOne']>) => void) {
     const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    respond(http.expectOne('/api/centre'));
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, EduCore-Offline');
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('opens the app for the centre resolved by the server and uses its name as the page title', async () => {
+    const el = await render((req) =>
+      req.flush({
+        slug: 'alnoor',
+        name: 'Alnoor Centre',
+        currency: 'EGP',
+        primaryHostName: 'alnoor.test',
+      }),
+    );
+
+    expect(el.querySelector('router-outlet')).not.toBeNull();
+    expect(TestBed.inject(CentreService).centre()?.name).toBe('Alnoor Centre');
+    expect(TestBed.inject(Title).getTitle()).toBe('Alnoor Centre');
+  });
+
+  it('opens the first-run setup when this device has no centre yet', async () => {
+    const el = await render((req) =>
+      req.flush({ code: 'not_set_up' }, { status: 404, statusText: 'Not Found' }),
+    );
+
+    expect(el.querySelector('app-setup-page')).not.toBeNull();
+    expect(el.querySelector('router-outlet')).toBeNull();
+  });
+
+  it('opens the centre once the first-run setup is done', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    http
+      .expectOne('/api/centre')
+      .flush({ code: 'not_set_up' }, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const field = (id: string, value: string) => {
+      const input = el.querySelector<HTMLInputElement>(`#${id}`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    field('centreName', 'سنتر النور');
+    field('fullName', 'مدير السنتر');
+    field('phone', '01012345678');
+    field('password', 'secret123');
+    field('confirm', 'secret123');
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    const setup = http.expectOne('/api/local/setup');
+    expect(setup.request.body).toEqual({
+      centreName: 'سنتر النور',
+      fullName: 'مدير السنتر',
+      phone: '01012345678',
+      email: null,
+      password: 'secret123',
+    });
+    setup.flush({ id: 1, fullName: 'مدير السنتر', roles: ['Manager'], permissions: [] });
+    http
+      .expectOne('/api/centre')
+      .flush({ slug: 'local', name: 'سنتر النور', currency: 'EGP', features: [] });
+    await fixture.whenStable();
+
+    expect(el.querySelector('router-outlet')).not.toBeNull();
+    expect(TestBed.inject(Title).getTitle()).toBe('سنتر النور');
+  });
+
+  it('explains when the app is already open in another window', async () => {
+    const el = await render((req) =>
+      req.flush({ code: 'database_busy' }, { status: 503, statusText: 'Service Unavailable' }),
+    );
+
+    const status = el.querySelector('.status')!;
+    expect(status.getAttribute('data-state')).toBe('database');
+    expect(status.getAttribute('data-problem')).toBe('busy');
+    expect(status.textContent).toContain('مفتوح في نافذة أو تبويب آخر');
+  });
+
+  it('shows an offline state when the API cannot be reached', async () => {
+    const el = await render((req) => req.error(new ProgressEvent('error')));
+
+    expect(el.querySelector('.status')?.getAttribute('data-state')).toBe('offline');
   });
 });

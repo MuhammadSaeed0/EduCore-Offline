@@ -1,0 +1,124 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+/** Field name → error codes, as returned by the API (camelCase field names). */
+export type FieldErrors = Record<string, string[]>;
+
+const messages: Record<string, string> = {
+  required: 'هذا الحقل مطلوب.',
+  too_long: 'النص أطول من المسموح.',
+  out_of_range: 'القيمة خارج النطاق المسموح.',
+  invalid_phone: 'رقم الموبايل غير صحيح.',
+  invalid_amount: 'اكتب المبلغ بالجنيه، بحد أقصى رقمين بعد العلامة العشرية.',
+  not_found: 'العنصر المختار غير موجود.',
+  archived: 'العنصر المختار مؤرشف.',
+  duplicate: 'هذه القيمة مستخدمة بالفعل.',
+  already_enrolled: 'الطالب مسجل بالفعل في هذه المجموعة.',
+  already_ended: 'تم إنهاء هذا التسجيل من قبل.',
+  invalid_times: 'وقت النهاية لازم يكون بعد وقت البداية.',
+  too_many: 'العدد أكبر من المسموح.',
+  not_ready: 'أكمل الصفوف والمواد ومدرسًا ومجموعة بمواعيدها أولًا.',
+  before_start: 'التاريخ قبل تاريخ البداية.',
+  in_future: 'لا يمكن اختيار تاريخ لم يأت بعد.',
+  not_enrolled: 'أحد الطلاب لم يكن في المجموعة في هذا اليوم.',
+  duplicated: 'تم تكرار نفس العنصر أكثر من مرة.',
+  wrong_student: 'أحد الاشتراكات المختارة يخص طالبًا آخر.',
+  exceeds_remaining: 'المبلغ أكبر من الباقي على الاشتراك.',
+  below_paid: 'لا يمكن أن يقل الاشتراك بعد الخصم عن المدفوع بالفعل.',
+  already_voided: 'تم إلغاء هذا من قبل.',
+  month_closed: 'هذا الشهر مقفول. يمكن للمدير إعادة فتحه من صفحة إقفال الشهور.',
+  already_closed: 'هذا الشهر مقفول بالفعل.',
+  not_next: 'تُقفل الشهور بالترتيب: أقفل الشهر التالي لآخر شهر مقفول.',
+  not_last: 'يمكن إعادة فتح آخر شهر مقفول فقط.',
+  below_scores: 'توجد درجات أعلى من الدرجة النهائية الجديدة.',
+  busy: 'تم تعديل نفس البيانات في نفس اللحظة. حاول مرة أخرى.',
+  not_in_plan: 'هذه الميزة غير متاحة في خطة السنتر.',
+  invalid_slug: 'المعرّف يتكون من حروف إنجليزية صغيرة وأرقام وشرطة فقط.',
+  invalid_host: 'اكتب اسم نطاق صحيح مثل alnoor.com، بدون http أو مسار.',
+  reserved: 'هذا النطاق محجوز لإدارة المنصة.',
+  is_primary: 'لا يمكن حذف النطاق الأساسي. اجعل نطاقًا آخر أساسيًا أولًا.',
+  overlaps: 'هذه الفترة تتداخل مع فترة أخرى لنفس السنتر.',
+  invalid_email: 'البريد الإلكتروني غير صحيح.',
+  weak_password: 'كلمة المرور ضعيفة: 8 أحرف على الأقل، منها رقم واحد على الأقل.',
+  wrong_password: 'كلمة المرور الحالية غير صحيحة.',
+  mismatch: 'كلمتا المرور غير متطابقتين.',
+  invalid_color: 'اختر لونًا صحيحًا مثل #1f5fae.',
+  low_contrast: 'اللون فاتح جدًا ولن يظهر بوضوح على الخلفية البيضاء. اختر لونًا أغمق.',
+  too_bright: 'اللون فاتح جدًا ويُتعب العين على المساحات الكبيرة. اختر درجة أهدأ.',
+  platform_only: 'هذا الإعداد تغيّره إدارة المنصة فقط.',
+  missing_image: 'ارفع صورة صفحة الدخول أولًا.',
+  invalid_image: 'الصورة لازم تكون PNG أو JPEG أو WebP.',
+  too_large: 'حجم الملف أكبر من المسموح.',
+  self: 'لا يمكنك تغيير حسابك من هنا. لتغيير كلمة مرورك استخدم صفحة كلمة المرور.',
+  has_records:
+    'هذا الحساب سجّل عمليات محفوظة في السنتر، مثل المدفوعات أو الإعدادات، فلا يمكن حذفه. يمكنك إيقافه بدلًا من ذلك.',
+  limit_reached: 'وصلت للحد المسموح لهذا العنصر في خطة السنتر.',
+  is_manager: 'المدير له كل الصلاحيات، فلا تتغير صلاحياته.',
+  not_manager: 'لم يعد حسابك حساب مدير نشط في السنتر، فلا يمكنك تعديل الحسابات.',
+  nothing_owed: 'لا يوجد على الطالب مبلغ مستحق حتى هذا الشهر.',
+  no_absences: 'لا يوجد على الطالب غياب بدون عذر في هذا الشهر.',
+  no_mobile: 'لا يوجد رقم موبايل لولي الأمر أو للطالب يصلح لواتساب.',
+};
+
+export function errorMessage(code: string): string {
+  return messages[code] ?? 'قيمة غير صحيحة.';
+}
+
+export interface ApiFailure {
+  /** Messages for specific fields. */
+  fields: FieldErrors;
+  /** A message for the whole form, when the failure is not about one field. */
+  general: string | null;
+}
+
+/** Turns an HTTP failure into field errors and/or one general message in Arabic. */
+export function readApiFailure(error: unknown): ApiFailure {
+  if (!(error instanceof HttpErrorResponse)) {
+    return { fields: {}, general: 'حدث خطأ غير متوقع.' };
+  }
+
+  const body = error.error as { errors?: FieldErrors; code?: string; message?: string } | null;
+  if (error.status === 409 && body?.code === 'limit_reached' && body.message) {
+    // The server writes the whole sentence, with the limit and the unit.
+    return { fields: {}, general: body.message };
+  }
+  if (
+    (error.status === 400 || error.status === 409) &&
+    body?.errors &&
+    Object.keys(body.errors).length > 0
+  ) {
+    return { fields: body.errors, general: null };
+  }
+
+  switch (error.status) {
+    case 0:
+      return { fields: {}, general: 'تعذر الاتصال بالخادم. حاول مرة أخرى.' };
+    case 403:
+      if (body?.code === 'permission_denied' && body.message) {
+        // The server names the missing permission and who can give it.
+        return { fields: {}, general: body.message };
+      }
+      if (body?.code === 'no_teacher') {
+        // A teacher's account turned off, or the teacher archived, while signed in.
+        return { fields: {}, general: 'حساب المدرس موقوف حاليًا. تواصل مع إدارة السنتر.' };
+      }
+      return body?.code === 'feature_disabled'
+        ? { fields: {}, general: 'هذه الميزة غير مفعلة لهذا السنتر.' }
+        : { fields: {}, general: 'ليس لديك صلاحية لتنفيذ هذا الإجراء.' };
+    case 404:
+      return { fields: {}, general: 'العنصر غير موجود. ربما تم حذفه أو لا يخص هذا السنتر.' };
+    case 429:
+      return {
+        fields: {},
+        general: 'تم الوصول للحد المسموح به خلال هذه الساعة. حاول مرة أخرى لاحقًا.',
+      };
+    default:
+      return { fields: {}, general: 'تعذر حفظ البيانات. حاول مرة أخرى.' };
+  }
+}
+
+/** One line for a failure shown outside a form (e.g. next to an action button). */
+export function failureText(error: unknown): string {
+  const failure = readApiFailure(error);
+  const fieldMessages = Object.values(failure.fields).flat().map(errorMessage);
+  return failure.general ?? fieldMessages.join(' ');
+}

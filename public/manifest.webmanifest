@@ -1,9 +1,13 @@
 {
-  "name": "EduCore-Offline",
-  "short_name": "EduCore-Offline",
+  "name": "إدارة السنتر",
+  "short_name": "السنتر",
+  "lang": "ar",
+  "dir": "rtl",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",
+  "theme_color": "#206bc4",
+  "background_color": "#f6f8fb",
   "icons": [
     {
       "src": "icons/icon-72x72.png",

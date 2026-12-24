@@ -1,0 +1,77 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { errorMessage, failureText, readApiFailure } from './errors';
+
+describe('readApiFailure', () => {
+  const failure = (status: number, error: unknown = null) =>
+    readApiFailure(new HttpErrorResponse({ status, error }));
+
+  it('returns field errors from a validation answer', () => {
+    const result = failure(400, { errors: { name: ['required'], phone: ['invalid_phone'] } });
+    expect(result.fields).toEqual({ name: ['required'], phone: ['invalid_phone'] });
+    expect(result.general).toBeNull();
+  });
+
+  it('returns field errors from a conflict answer', () => {
+    expect(failure(409, { errors: { name: ['duplicate'] } }).fields).toEqual({
+      name: ['duplicate'],
+    });
+  });
+
+  it('shows the server’s own sentence when a limit is reached', () => {
+    const result = failure(409, {
+      code: 'limit_reached',
+      message: 'وصلت للحد المسموح: ٢٠٠ طالب.',
+      errors: { limit: ['limit_reached'] },
+    });
+    expect(result.general).toBe('وصلت للحد المسموح: ٢٠٠ طالب.');
+    expect(result.fields).toEqual({});
+  });
+
+  it('shows the server’s own sentence when a permission is missing', () => {
+    const message =
+      'حسابك ليس له صلاحية «إلغاء إيصال». يستطيع مدير السنتر إضافتها لك من صفحة الحسابات.';
+    expect(
+      failure(403, { code: 'permission_denied', permission: 'void_receipts', message }).general,
+    ).toBe(message);
+  });
+
+  it('tells a teacher whose account was turned off', () => {
+    expect(failure(403, { code: 'no_teacher' }).general).toContain('حساب المدرس موقوف');
+  });
+
+  it('gives a general message for other failures', () => {
+    expect(failure(403).general).toContain('صلاحية');
+    expect(failure(404).general).toContain('غير موجود');
+    expect(failure(0).general).toContain('الاتصال');
+    expect(failure(500).general).toContain('تعذر');
+    expect(failure(400, { title: 'x' }).general).not.toBeNull();
+  });
+
+  it('has an Arabic message for every code the API uses', () => {
+    for (const code of [
+      'required',
+      'too_long',
+      'out_of_range',
+      'invalid_phone',
+      'not_found',
+      'archived',
+      'duplicate',
+      'already_enrolled',
+      'already_ended',
+      'invalid_times',
+      'too_many',
+      'before_start',
+    ]) {
+      expect(errorMessage(code)).not.toBe('قيمة غير صحيحة.');
+    }
+  });
+
+  it('turns any failure into one line for action buttons', () => {
+    const conflict = new HttpErrorResponse({
+      status: 409,
+      error: { errors: { studentId: ['already_enrolled'] } },
+    });
+    expect(failureText(conflict)).toBe('الطالب مسجل بالفعل في هذه المجموعة.');
+    expect(failureText(new HttpErrorResponse({ status: 0 }))).toContain('الاتصال');
+  });
+});

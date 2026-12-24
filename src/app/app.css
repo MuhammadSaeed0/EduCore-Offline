@@ -1,0 +1,4 @@
+.status[data-state='database'],
+.status[data-state='offline'] {
+  color: var(--danger);
+}

@@ -1,0 +1,82 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { useCentre } from '../../testing/centre';
+import { SettingsPage } from './settings.page';
+
+describe('SettingsPage', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    useCentre();
+  });
+
+  it('shows one section at a time, starting with the features', async () => {
+    const fixture = TestBed.createComponent(SettingsPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const tabs = Array.from(el.querySelectorAll<HTMLButtonElement>('[role=tab]'));
+    expect(tabs.map((t) => t.textContent!.trim())).toEqual([
+      'الميزات',
+      'شكل السنتر',
+      'الصفوف والمواد',
+      'رسالة واتساب',
+      'النسخة الاحتياطية',
+    ]);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(el.querySelector('app-features-editor')).not.toBeNull();
+    expect(el.querySelector('app-branding-editor')).toBeNull();
+
+    tabs[1].click();
+    await fixture.whenStable();
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(el.querySelector('app-features-editor')).toBeNull();
+    expect(el.querySelector('app-branding-editor')).not.toBeNull();
+
+    tabs[2].click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('app-catalog-editor').length).toBe(2);
+
+    tabs[3].click();
+    await fixture.whenStable();
+    expect(el.querySelector('app-reminder-template-editor')).not.toBeNull();
+
+    tabs[4].click();
+    await fixture.whenStable();
+    expect(el.querySelector('app-data-export')).not.toBeNull();
+    TestBed.inject(HttpTestingController).match(() => true);
+  });
+
+  it('has no WhatsApp message tab when billing is off', async () => {
+    useCentre(['attendance']);
+    const fixture = TestBed.createComponent(SettingsPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(el.querySelectorAll('[role=tab]')).map((t) => t.textContent!.trim()),
+    ).not.toContain('رسالة واتساب');
+    TestBed.inject(HttpTestingController).match(() => true);
+  });
+  it('opens the section named in the address, and ignores a hidden one', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?tab=catalog');
+    let fixture = TestBed.createComponent(SettingsPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    let el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#tab-catalog')!.getAttribute('aria-selected')).toBe('true');
+    expect(el.querySelectorAll('app-catalog-editor').length).toBe(2);
+
+    useCentre(['attendance']);
+    await TestBed.inject(Router).navigateByUrl('/?tab=reminders');
+    fixture = TestBed.createComponent(SettingsPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#tab-features')!.getAttribute('aria-selected')).toBe('true');
+    TestBed.inject(HttpTestingController).match(() => true);
+  });
+});
