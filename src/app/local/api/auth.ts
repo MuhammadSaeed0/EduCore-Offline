@@ -1,3 +1,4 @@
+import { provisionCatalog } from './catalog';
 import {
   checkProfile,
   findForLogin,
@@ -159,6 +160,7 @@ async function firstRun(ctx: RequestContext, body: unknown): Promise<ApiResponse
   const now = ctx.clock.now();
   await ctx.db.run('INSERT INTO centre (id, name, created_at) VALUES (1, ?, ?)', [centreName, now]);
   await ctx.db.run('INSERT INTO branding (id, created_at) VALUES (1, ?)', [now]);
+  await provisionCatalog(ctx.db, now);
   const id = await insertAccount(ctx.db, {
     profile,
     password,
