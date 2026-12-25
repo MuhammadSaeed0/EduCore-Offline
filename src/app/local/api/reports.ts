@@ -126,7 +126,7 @@ async function daily(
 
 /** Oldest age bucket: charges of three months ago or older. */
 const oldestAge = 3;
-const remainingSql = 'c.amount_piasters - c.discount_piasters - c.paid_piasters';
+export const remainingSql = 'c.amount_piasters - c.discount_piasters - c.paid_piasters';
 
 export interface OverdueItem {
   studentId: number;
@@ -565,20 +565,63 @@ async function reminderStudent(db: SqlExecutor, id: number) {
   }>('SELECT id, full_name, guardian_name, phone, guardian_phone FROM students WHERE id = ?', [id]);
 }
 
+/** The payment reminder in the centre's wording: siblings' names are joined ("سارة وأحمد"). */
+export async function paymentText(
+  db: SqlExecutor,
+  students: readonly string[],
+  guardianName: string | null,
+  remaining: number,
+  months: readonly string[],
+): Promise<string> {
+  const centre = await centreForReminder(db);
+  return renderTemplate(centre.reminder_template ?? defaultReminderTemplate, {
+    [Placeholders.studentName]: students.join(' و'),
+    [Placeholders.guardianName]: guardianName ?? '',
+    [Placeholders.amount]: formatMoney(remaining),
+    [Placeholders.monthsOwed]: formatMonths(months),
+    [Placeholders.centreName]: centre.name,
+    [Placeholders.centrePhone]: centre.phone ?? '',
+  });
+}
+
+/** Records a reminder opened in WhatsApp, for the month's list; returns its id. */
+export async function logReminder(
+  ctx: RequestContext,
+  month: string,
+  phone: string,
+  amount: number,
+  studentIds: readonly number[],
+): Promise<number> {
+  const { lastId } = await ctx.db.run(
+    `INSERT INTO guardian_reminders (month, phone, amount_piasters, recorded_by_user_id, recorded_by_name, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [month, phone, amount, ctx.actor.userId, ctx.actor.name, ctx.clock.now()],
+  );
+  for (const id of studentIds) {
+    await ctx.db.run(
+      'INSERT INTO guardian_reminder_students (reminder_id, student_id) VALUES (?, ?)',
+      [lastId, id],
+    );
+  }
+  return lastId;
+}
+
 /**
  * The reminder for what a student owes up to this month, to the guardian's mobile or else the
- * student's. Nothing is sent from here: the staff member sends it from WhatsApp.
+ * student's. Nothing is sent from here: the staff member sends it from WhatsApp. It counts in the
+ * month's list for this student only.
  */
 async function paymentReminder(ctx: RequestContext, studentId: number): Promise<Result<unknown>> {
   const student = await reminderStudent(ctx.db, studentId);
   if (!student) {
     return Results.notFound();
   }
+  const current = monthStart(ctx.clock.today());
   const owed = await ctx.db.all<{ month: string; remaining: number }>(
     `SELECT c.month, SUM(${remainingSql}) AS remaining FROM monthly_charges c
      WHERE c.student_id = ? AND c.month <= ? AND ${remainingSql} > 0
      GROUP BY c.month ORDER BY c.month`,
-    [studentId, monthStart(ctx.clock.today())],
+    [studentId, current],
   );
   if (owed.length === 0) {
     return Results.conflict('student', ErrorCodes.nothingOwed);
@@ -587,17 +630,16 @@ async function paymentReminder(ctx: RequestContext, studentId: number): Promise<
   if (!phone) {
     return Results.conflict('phone', ErrorCodes.noMobile);
   }
-  const centre = await centreForReminder(ctx.db);
   const remaining = owed.reduce((s, m) => s + m.remaining, 0);
   const months = owed.map((m) => m.month);
-  const text = renderTemplate(centre.reminder_template ?? defaultReminderTemplate, {
-    [Placeholders.studentName]: student.full_name,
-    [Placeholders.guardianName]: student.guardian_name ?? '',
-    [Placeholders.amount]: formatMoney(remaining),
-    [Placeholders.monthsOwed]: formatMonths(months),
-    [Placeholders.centreName]: centre.name,
-    [Placeholders.centrePhone]: centre.phone ?? '',
-  });
+  const text = await paymentText(
+    ctx.db,
+    [student.full_name],
+    student.guardian_name,
+    remaining,
+    months,
+  );
+  await logReminder(ctx, current, phone, remaining, [student.id]);
   await ctx.audit('payments.reminder_sent', 'student', student.id, {
     fullName: student.full_name,
     remainingPiasters: remaining,

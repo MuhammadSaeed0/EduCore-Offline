@@ -57,14 +57,15 @@ function addAccountErrors(errors: ValidationErrors, codes: readonly string[]): v
   }
 }
 
-/** Whether rows of money or settings name the account (it is deactivated instead of deleted). */
+/** Whether rows of money, settings or reminders name the account (it is deactivated instead of deleted). */
 async function hasRecords(db: SqlExecutor, userId: number): Promise<boolean> {
   return !!(await db.get(
     `SELECT 1 AS found WHERE
        EXISTS (SELECT 1 FROM payments WHERE recorded_by_user_id = ?1 OR voided_by_user_id = ?1)
        OR EXISTS (SELECT 1 FROM closed_months WHERE closed_by_user_id = ?1)
        OR EXISTS (SELECT 1 FROM expenses WHERE recorded_by_user_id = ?1 OR voided_by_user_id = ?1)
-       OR EXISTS (SELECT 1 FROM teacher_payouts WHERE recorded_by_user_id = ?1 OR voided_by_user_id = ?1)`,
+       OR EXISTS (SELECT 1 FROM teacher_payouts WHERE recorded_by_user_id = ?1 OR voided_by_user_id = ?1)
+       OR EXISTS (SELECT 1 FROM guardian_reminders WHERE recorded_by_user_id = ?1)`,
     [userId],
   ));
 }

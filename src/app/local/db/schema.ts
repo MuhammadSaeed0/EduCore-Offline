@@ -344,6 +344,27 @@ const steps: readonly string[] = [
   );
   CREATE UNIQUE INDEX ux_users_owner ON users (manager_level) WHERE manager_level = 2;
   `,
+  // 3: the month's reminders opened in WhatsApp. An undone reminder's id is never used again
+  // (AUTOINCREMENT): a page left open names the last one it saw.
+  `
+  CREATE TABLE guardian_reminders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    month TEXT NOT NULL CHECK (substr(month, 9, 2) = '01'),
+    phone TEXT NOT NULL,
+    amount_piasters INTEGER NOT NULL CHECK (amount_piasters > 0),
+    recorded_by_user_id INTEGER NOT NULL REFERENCES users (id),
+    recorded_by_name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX ix_guardian_reminders_month ON guardian_reminders (month, phone);
+
+  CREATE TABLE guardian_reminder_students (
+    id INTEGER PRIMARY KEY,
+    reminder_id INTEGER NOT NULL REFERENCES guardian_reminders (id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES students (id),
+    UNIQUE (reminder_id, student_id)
+  );
+  `,
 ];
 
 /** The schema version this build of the app writes. */

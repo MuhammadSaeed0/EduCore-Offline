@@ -11,6 +11,7 @@ import { centreRoutes } from './centre';
 import { featureRoutes } from './features';
 import { groupRoutes } from './groups';
 import { payrollRoutes } from './payroll';
+import { reminderRoutes } from './reminders';
 import { reportRoutes } from './reports';
 import { staffRoutes, teacherAccountRoutes } from './staff';
 import { Router } from './router';
@@ -32,6 +33,7 @@ export function buildRouter(): Router {
   attendanceRoutes(router);
   billingRoutes(router);
   reportRoutes(router);
+  reminderRoutes(router);
   examRoutes(router);
   expenseRoutes(router);
   payrollRoutes(router);

@@ -52,6 +52,10 @@ export const ErrorCodes = {
   notNext: 'not_next',
   notLast: 'not_last',
   nothingOwed: 'nothing_owed',
+  /** The family was reminded this month after the page that asks to remind it was read. */
+  alreadyReminded: 'already_reminded',
+  /** An opened reminder is undone within a minute, by the person who opened it. */
+  undoClosed: 'undo_closed',
   noAbsences: 'no_absences',
   noMobile: 'no_mobile',
   empty: 'empty',

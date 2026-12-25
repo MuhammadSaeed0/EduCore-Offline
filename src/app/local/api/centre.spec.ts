@@ -1,3 +1,4 @@
+import { migrate } from '../db/schema';
 import { backendHarness } from '../testing/backend-harness';
 
 describe('local API: features, setup checklist and backups', () => {
@@ -84,6 +85,29 @@ describe('local API: features, setup checklist and backups', () => {
     expect(refused.body).toMatchObject({ errors: { file: ['not_a_backup'] } });
 
     expect((await api.get('/api/centre')).body).toMatchObject({ name: 'سنتر باق' });
+  });
+
+  it('updates a database and restores a backup saved before the reminders list', async () => {
+    const old = await backendHarness();
+    await old.setUp('سنتر من نسخة سابقة');
+    await old.db.exec(
+      'DROP TABLE guardian_reminder_students; DROP TABLE guardian_reminders; PRAGMA user_version = 2;',
+    );
+    const bytes = await old.db.exportBytes();
+
+    // Opening the app updates it in place, and once.
+    await migrate(old.db);
+    await migrate(old.db);
+    expect((await old.get('/api/centre')).body).toMatchObject({ name: 'سنتر من نسخة سابقة' });
+    expect((await old.get('/api/reminders?month=2026-12')).body).toMatchObject({ rows: [] });
+
+    const fresh = await backendHarness();
+    expect((await fresh.post('/api/local/restore', bytes)).status).toBe(204);
+    await fresh.post('/api/auth/login', {
+      login: fresh.manager.email,
+      password: fresh.manager.password,
+    });
+    expect((await fresh.get('/api/reminders?month=2026-12')).body).toMatchObject({ rows: [] });
   });
 
   it('lets anyone restore before the first run, but only a manager afterwards', async () => {
