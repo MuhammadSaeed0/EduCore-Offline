@@ -1,5 +1,7 @@
 import { Component, OnDestroy, OnInit, inject, output, signal } from '@angular/core';
-import { License, LicenseService } from '../../core/license';
+import { License, LicenseProblem, LicenseService } from '../../core/license';
+import { DeviceNumberComponent } from '../../shared/device-number';
+import { licenseProblemText } from '../../shared/license-text';
 
 /** What the browser hands over when the app can be installed (not in every browser's types). */
 interface InstallPrompt extends Event {
@@ -8,18 +10,29 @@ interface InstallPrompt extends Event {
 }
 
 /**
- * The very first screen: the activation code the seller sent with the purchase, checked on this
- * device. It also offers to install the app, so it opens from the desktop without the browser bar.
+ * The very first screen, and the one the app falls back to when its code stops working here
+ * (another device, past its last day). It shows this device's number for the seller, takes the
+ * code they send, and checks it on this device. It also offers to install the app, so it opens
+ * from the desktop without the browser bar.
  */
 @Component({
   selector: 'app-activation-page',
+  imports: [DeviceNumberComponent],
   template: `
     <div class="login-page plain">
       <form class="card login activation" (submit)="$event.preventDefault(); submit()" novalidate>
         <h1>تفعيل البرنامج</h1>
+        @if (savedProblem(); as problem) {
+          <p class="status error" role="alert" data-license-problem [attr.data-kind]="problem.kind">
+            {{ text(problem) }}
+          </p>
+        }
         <p class="muted">
-          الصق كود التفعيل الذي وصلك مع الشراء. يتم التحقق منه على هذا الجهاز، من غير إنترنت.
+          لكل جهاز كود تفعيل خاص به: أرسل رقم هذا الجهاز إلى البائع، ثم الصق هنا الكود الذي يرسله
+          لك. يتم التحقق منه على هذا الجهاز، من غير إنترنت.
         </p>
+
+        <app-device-number />
 
         <label for="activation-code">كود التفعيل</label>
         <textarea
@@ -52,9 +65,12 @@ export class ActivationPage implements OnInit, OnDestroy {
   readonly activated = output<License>();
 
   protected readonly code = signal('');
+  /** Why the code saved here stopped working; cleared once another code is tried. */
+  protected readonly savedProblem = signal<LicenseProblem | null>(this.licenses.problem());
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly installable = signal(false);
+  protected readonly text = licenseProblemText;
   private prompt: InstallPrompt | null = null;
 
   private readonly onPrompt = (event: Event) => {
@@ -77,13 +93,14 @@ export class ActivationPage implements OnInit, OnDestroy {
       return;
     }
     this.busy.set(true);
-    const license = await this.licenses.activate(this.code());
+    const result = await this.licenses.activate(this.code());
     this.busy.set(false);
-    if (license) {
+    if (result.ok) {
       this.error.set(null);
-      this.activated.emit(license);
+      this.activated.emit(result.license);
     } else {
-      this.error.set('كود التفعيل غير صحيح. انسخه كاملًا كما وصلك وحاول مرة أخرى.');
+      this.savedProblem.set(null);
+      this.error.set(licenseProblemText(result.problem));
     }
   }
 

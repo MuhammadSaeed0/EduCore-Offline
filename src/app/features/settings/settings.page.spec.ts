@@ -24,7 +24,7 @@ describe('SettingsPage', () => {
       'شكل السنتر',
       'الصفوف والمواد',
       'رسالة واتساب',
-      'النسخة الاحتياطية',
+      'البيانات والترخيص',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(el.querySelector('app-features-editor')).not.toBeNull();

@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SetupChecklistComponent } from './setup-checklist';
 import { BackupReminderComponent } from './backup-reminder';
+import { LicenseReminderComponent } from './license-reminder';
 import { CentreService } from '../../core/centre.service';
 import { Feature } from '../../core/features';
 import { GroupsApi } from '../../core/api/groups.api';
@@ -31,6 +32,7 @@ import { formatLongDate, formatMoney, formatMonth, formatTime } from '../../shar
     CardLabelsDirective,
     RouterLink,
     IconComponent,
+    LicenseReminderComponent,
     SetupChecklistComponent,
     ThemePickerComponent,
   ],
@@ -48,6 +50,7 @@ import { formatLongDate, formatMoney, formatMonth, formatTime } from '../../shar
     </div>
 
     @if (manager()) {
+      <app-license-reminder />
       <app-backup-reminder />
       <app-setup-checklist />
     }

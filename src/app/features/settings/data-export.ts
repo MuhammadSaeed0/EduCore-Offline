@@ -2,10 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { BackupsApi, downloadName, saveFile } from '../../core/api/backups.api';
 import { LocalBackupStatus, LocalDataApi } from '../../core/api/local-data.api';
-import { LicenseService } from '../../core/license';
 import { PageReload } from '../../core/page-reload';
 import { failureText } from '../../shared/errors';
 import { formatDateTime } from '../../shared/format';
+import { LicenseCardComponent } from './license-card';
 
 const restoreMessages: Record<string, string> = {
   required: 'اختر ملف النسخة الاحتياطية.',
@@ -16,10 +16,12 @@ const restoreMessages: Record<string, string> = {
 
 /**
  * The centre's data lives on this device only: managers save it to a backup file, and bring a
- * backup back to replace everything here (another device, or a day that went wrong).
+ * backup back to replace everything here (another device, or a day that went wrong). The copy's
+ * licence sits here too, with the place to enter its next code.
  */
 @Component({
   selector: 'app-data-export',
+  imports: [LicenseCardComponent],
   template: `
     <section class="card" aria-labelledby="export-title">
       <h2 id="export-title">النسخة الاحتياطية</h2>
@@ -100,16 +102,10 @@ const restoreMessages: Record<string, string> = {
       }
     </section>
 
-    @if (license(); as l) {
-      <section class="card" aria-labelledby="license-title">
-        <h2 id="license-title">الترخيص</h2>
-        <p data-license>نسخة مرخصة لـ {{ l.name }}، منذ {{ l.issued }}.</p>
-      </section>
-    }
+    <app-license-card />
   `,
 })
 export class DataExportComponent implements OnInit {
-  protected readonly license = inject(LicenseService).current;
   private readonly api = inject(BackupsApi);
   private readonly local = inject(LocalDataApi);
   private readonly page = inject(PageReload);

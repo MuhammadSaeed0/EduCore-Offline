@@ -1,4 +1,4 @@
-import { addDays, isIsoDate, nextMonth, weekdayOf } from './clock';
+import { addDays, daysBetween, isIsoDate, nextMonth, weekdayOf } from './clock';
 
 describe('date helpers', () => {
   it('accepts only real dates written as yyyy-MM-dd', () => {
@@ -23,5 +23,13 @@ describe('date helpers', () => {
   it('moves to the next month across a year', () => {
     expect(nextMonth('2026-12')).toBe('2027-01');
     expect(nextMonth('2026-09')).toBe('2026-10');
+  });
+
+  it('counts the days from one date to another', () => {
+    expect(daysBetween('2026-12-25', '2027-01-01')).toBe(7);
+    expect(daysBetween('2027-06-30', '2027-06-30')).toBe(0);
+    expect(daysBetween('2027-07-01', '2027-06-30')).toBe(-1);
+    // A summer-time change in between does not cut a day short.
+    expect(daysBetween('2027-03-01', '2027-11-01')).toBe(245);
   });
 });

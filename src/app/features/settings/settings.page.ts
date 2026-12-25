@@ -86,7 +86,7 @@ export class SettingsPage implements HasUnsavedChanges {
     ...(this.centres.hasFeature(Feature.billing)
       ? [{ id: 'reminders' as const, label: 'رسالة واتساب' }]
       : []),
-    { id: 'data', label: 'النسخة الاحتياطية' },
+    { id: 'data', label: 'البيانات والترخيص' },
   ]);
   /** `?tab=catalog` opens that section, e.g. from the setup checklist; an unknown or hidden tab is ignored. */
   protected readonly current = signal<SettingsTab>(

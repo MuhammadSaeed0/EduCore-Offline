@@ -1,38 +1,42 @@
 #!/usr/bin/env node
-// Activation codes for the offline app.
+// Activation codes for the offline app, from the command line. Activation-Codes.cmd opens the
+// same thing as a window (scripts/license-gui.mjs).
 //
 // The seller keeps a private key; the app holds only the matching public key
 // (src/app/core/license-key.ts) and checks codes on the device, with no server.
 // A code names the customer, so every copy shows who it was licensed to.
 //
-//   node scripts/license.mjs keygen                 make the key pair (once)
-//   node scripts/license.mjs issue "Customer name"  print an activation code
-//   node scripts/license.mjs verify <code>          check a code with the public key
+//   node scripts/license.mjs keygen          make the key pair (once, ever)
+//   node scripts/license.mjs issue "Customer name" [--device XXXX-XXXX-XXXX-XXXX]
+//                                            [--days N | --months N | --until yyyy-mm-dd]
+//                                            [--note "for the log only"]
+//   node scripts/license.mjs verify <code>   show what a code says, checked with the public key
+//
+// --device ties the code to the customer's device number (shown on the app's activation
+// screen): it opens nowhere else, so it cannot be passed on. Without it the code works on any
+// device. --days, --months or --until give the code a last day; without one it has no end.
 //
 // The private key is read from EDUCORE_LICENSE_KEY, or from
 // ~/.educore-license/private-key.pem. It must never be committed or shared:
 // whoever has it can make codes. Keep a backup of it somewhere safe.
+// Codes made are logged next to it (issued.jsonl), or in EDUCORE_LICENSE_LOG.
 
+import { generateKeyPairSync } from 'node:crypto';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import {
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
-  randomUUID,
-  sign,
-  verify,
-} from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const keyPath =
-  process.env.EDUCORE_LICENSE_KEY || join(homedir(), '.educore-license', 'private-key.pem');
-const publicKeyFile = join(root, 'src', 'app', 'core', 'license-key.ts');
-const prefix = 'EC1';
-
-const b64url = (bytes) => Buffer.from(bytes).toString('base64url');
+  LicenseError,
+  addDays,
+  addMonths,
+  formatDeviceId,
+  isIsoDate,
+  issueCode,
+  keyPath,
+  localDate,
+  logPath,
+  publicKeyFile,
+  readCode,
+} from './license-core.mjs';
 
 function fail(message) {
   console.error(message);
@@ -68,50 +72,99 @@ export const licensePublicKey: JsonWebKey = {
   writeFileSync(publicKeyFile, body);
 }
 
-function issue(name) {
-  if (!name || !name.trim()) {
-    fail('Give the customer name: node scripts/license.mjs issue "Customer name"');
+/** "Name words --device X --days 30" → { name: "Name words", device: "X", days: "30" }. */
+function parseIssue(args) {
+  const options = {};
+  const words = [];
+  for (let i = 0; i < args.length; i++) {
+    const match = /^--(device|days|months|until|note)$/.exec(args[i]);
+    if (match) {
+      if (i + 1 >= args.length) {
+        fail(`--${match[1]} needs a value.`);
+      }
+      options[match[1]] = args[++i];
+    } else if (args[i].startsWith('--')) {
+      fail(`Unknown option ${args[i]}.`);
+    } else {
+      words.push(args[i]);
+    }
   }
-  if (!existsSync(keyPath)) {
-    fail(`No private key at ${keyPath}. Run keygen first, or set EDUCORE_LICENSE_KEY.`);
+  return { name: words.join(' '), ...options };
+}
+
+function lastDayOf({ days, months, until }) {
+  const given = [days, months, until].filter((value) => value !== undefined);
+  if (given.length > 1) {
+    fail('Give only one of --days, --months or --until.');
   }
-  const key = createPrivateKey(readFileSync(keyPath));
-  const payload = {
-    v: 1,
-    id: randomUUID(),
-    name: name.trim(),
-    issued: new Date().toISOString().slice(0, 10),
+  const count = (value, what) => {
+    if (!/^\d+$/.test(value)) {
+      fail(`--${what} takes a whole number.`);
+    }
+    return Number(value);
   };
-  const data = Buffer.from(JSON.stringify(payload), 'utf8');
-  // IEEE P1363 (r || s) is the signature format WebCrypto verifies.
-  const signature = sign('sha256', data, { key, dsaEncoding: 'ieee-p1363' });
-  const code = `${prefix}.${b64url(data)}.${b64url(signature)}`;
-  console.log(code);
-  console.error(`Issued to ${payload.name} on ${payload.issued} (id ${payload.id}).`);
+  if (days !== undefined) {
+    return addDays(localDate(), count(days, 'days'));
+  }
+  if (months !== undefined) {
+    return addMonths(localDate(), count(months, 'months'));
+  }
+  if (until !== undefined && !isIsoDate(until)) {
+    fail('--until takes a real date, as yyyy-mm-dd.');
+  }
+  return until ?? '';
+}
+
+function issue(args) {
+  const options = parseIssue(args);
+  if (!options.name.trim()) {
+    fail('Give the customer name: node scripts/license.mjs issue "Customer name" --device XXXX-XXXX-XXXX-XXXX');
+  }
+  const expires = lastDayOf(options);
+  try {
+    const { code, payload } = issueCode({
+      name: options.name,
+      device: options.device ?? '',
+      expires,
+      note: options.note ?? '',
+    });
+    console.log(code);
+    const terms = [
+      payload.device ? `device ${formatDeviceId(payload.device)}` : 'ANY device',
+      payload.expires ? `last day ${payload.expires}` : 'no end',
+    ];
+    console.error(`Issued to ${payload.name} on ${payload.issued}: ${terms.join(', ')} (id ${payload.id}).`);
+    if (!payload.device) {
+      console.error('Warning: without --device this code opens on any device, so it can be passed on.');
+    }
+    if (payload.expires && payload.expires < payload.issued) {
+      console.error('Warning: the last day is already past, so the code is expired from the start.');
+    }
+    console.error(`Logged in ${logPath}.`);
+  } catch (error) {
+    if (error instanceof LicenseError) {
+      fail(error.message);
+    }
+    throw error;
+  }
 }
 
 function check(code) {
-  const parts = (code || '').trim().split('.');
-  if (parts.length !== 3 || parts[0] !== prefix) {
-    fail('Not an activation code.');
+  const result = readCode(code);
+  if (!result.ok) {
+    fail(
+      result.reason === 'not_a_code'
+        ? 'Not an activation code.'
+        : 'Invalid: the signature does not match the public key in the app.',
+    );
   }
-  const source = readFileSync(publicKeyFile, 'utf8');
-  const field = (k) => source.match(new RegExp(`\\b${k}: '([^']+)'`))?.[1];
-  const key = createPublicKey({
-    key: { kty: 'EC', crv: 'P-256', x: field('x'), y: field('y') },
-    format: 'jwk',
-  });
-  const data = Buffer.from(parts[1], 'base64url');
-  const ok = verify(
-    'sha256',
-    data,
-    { key, dsaEncoding: 'ieee-p1363' },
-    Buffer.from(parts[2], 'base64url'),
-  );
-  if (!ok) {
-    fail('Invalid: the signature does not match the public key in the app.');
+  const p = result.payload;
+  console.log(`Valid: ${JSON.stringify(p)}`);
+  const today = localDate();
+  if (p.expires) {
+    console.log(p.expires < today ? `Expired after ${p.expires}.` : `Works through ${p.expires}.`);
   }
-  console.log(`Valid: ${JSON.stringify(JSON.parse(data.toString('utf8')))}`);
+  console.log(p.device ? `Only on device ${formatDeviceId(p.device)}.` : 'On any device.');
 }
 
 const [command, ...rest] = process.argv.slice(2);
@@ -120,11 +173,13 @@ switch (command) {
     keygen();
     break;
   case 'issue':
-    issue(rest.join(' '));
+    issue(rest);
     break;
   case 'verify':
     check(rest[0]);
     break;
   default:
-    fail('Usage: node scripts/license.mjs keygen | issue "Customer name" | verify <code>');
+    fail(
+      'Usage: node scripts/license.mjs keygen | issue "Customer name" [--device X] [--days N | --months N | --until yyyy-mm-dd] [--note text] | verify <code>',
+    );
 }

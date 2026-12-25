@@ -6,7 +6,14 @@ import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { CentreService } from './core/centre.service';
 import { licenseStorageKey } from './core/license';
-import { testLicenseCode } from './testing/license';
+import { Clock } from './shared/clock';
+import {
+  provideTestDevice,
+  testAnyDeviceCode,
+  testDeviceCode,
+  testExpiringCode,
+  testLicenseCode,
+} from './testing/license';
 
 describe('App', () => {
   let http: HttpTestingController;
@@ -14,7 +21,12 @@ describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTestDevice(),
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     localStorage.setItem(licenseStorageKey, testLicenseCode);
@@ -118,6 +130,12 @@ describe('App', () => {
     await vi.waitFor(() => expect(el.querySelector('app-activation-page')).not.toBeNull());
     http.expectNone('/api/centre');
 
+    // The device number to send to the seller.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-device-id]')?.textContent).toBe('K7Q2-M9XH-4TR8-WC3X');
+    });
+
     const code = el.querySelector<HTMLTextAreaElement>('#activation-code')!;
     code.value = 'EC1.wrong.code';
     code.dispatchEvent(new Event('input'));
@@ -128,13 +146,54 @@ describe('App', () => {
     });
     http.expectNone('/api/centre');
 
-    code.value = testLicenseCode;
+    // The code the seller made for this device's number.
+    code.value = testDeviceCode;
     code.dispatchEvent(new Event('input'));
     el.querySelector<HTMLFormElement>('form.activation')!.dispatchEvent(new Event('submit'));
     (await centreRequest()).flush({ slug: 'local', name: 'سنتر النور', currency: 'EGP' });
     await fixture.whenStable();
     expect(el.querySelector('router-outlet')).not.toBeNull();
-    expect(localStorage.getItem(licenseStorageKey)).toBe(testLicenseCode);
+    expect(localStorage.getItem(licenseStorageKey)).toBe(testDeviceCode);
+  });
+
+  it('says why when the saved code no longer opens the app here', async () => {
+    // Its last day was 2026-12-24.
+    localStorage.setItem(licenseStorageKey, testAnyDeviceCode);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-license-problem]')?.getAttribute('data-kind')).toBe('expired');
+    });
+    expect(el.querySelector('[data-license-problem]')!.textContent).toContain('24/12/2026');
+    expect(el.querySelector('[data-license-problem]')!.textContent).toContain('بياناتك محفوظة');
+    http.expectNone('/api/centre');
+  });
+
+  it('stops at the activation screen when the code ends while the window stays open', async () => {
+    localStorage.setItem(licenseStorageKey, testExpiringCode);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (await centreRequest()).flush({ slug: 'local', name: 'سنتر النور', currency: 'EGP' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('router-outlet')).not.toBeNull();
+
+    // Two hours later, on the day after its last day, the window comes back into view.
+    const today = vi.spyOn(Clock.prototype, 'today').mockReturnValue('2027-07-01');
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 60 * 60 * 1000);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    now.mockRestore();
+    delete (document as { visibilityState?: unknown }).visibilityState;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-license-problem]')?.getAttribute('data-kind')).toBe('expired');
+    });
+    expect(el.querySelector('router-outlet')).toBeNull();
+    today.mockRestore();
   });
 
   it('shows an offline state when the API cannot be reached', async () => {

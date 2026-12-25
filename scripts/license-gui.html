@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="ar" dir="rtl" translate="no">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="google" content="notranslate" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>أكواد التفعيل</title>
+    <link rel="icon" href="data:," />
+    <style>
+      @font-face {
+        font-family: 'IBM Plex Sans Arabic';
+        font-weight: 400;
+        font-display: swap;
+        src: url('/fonts/plex-arabic-400-arabic.woff2') format('woff2');
+        unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+      }
+      @font-face {
+        font-family: 'IBM Plex Sans Arabic';
+        font-weight: 400;
+        font-display: swap;
+        src: url('/fonts/plex-arabic-400-latin.woff2') format('woff2');
+        unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: 'IBM Plex Sans Arabic';
+        font-weight: 500;
+        font-display: swap;
+        src: url('/fonts/plex-arabic-500-arabic.woff2') format('woff2');
+        unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+      }
+      @font-face {
+        font-family: 'IBM Plex Sans Arabic';
+        font-weight: 500;
+        font-display: swap;
+        src: url('/fonts/plex-arabic-500-latin.woff2') format('woff2');
+        unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: 'IBM Plex Sans Arabic';
+        font-weight: 600;
+        font-display: swap;
+        src: url('/fonts/plex-arabic-600-arabic.woff2') format('woff2');
+        unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+      }
+      @font-face {
+        font-family: 'IBM Plex Sans Arabic';
+        font-weight: 600;
+        font-display: swap;
+        src: url('/fonts/plex-arabic-600-latin.woff2') format('woff2');
+        unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD;
+      }
+
+      :root {
+        color-scheme: light;
+        --bg: #f4f5f7;
+        --surface: #ffffff;
+        --surface-2: #f2f4f7;
+        --border: #dde2e8;
+        --border-strong: #c3cad4;
+        --text: #182433;
+        --muted: #5a6675;
+        --faint: #7b8694;
+        --primary: #066fd1;
+        --primary-hover: #0559a8;
+        --primary-soft: #e6effa;
+        --danger: #b42318;
+        --danger-soft: #fbeceb;
+        --success: #1d7a2e;
+        --success-soft: #e8f5eb;
+        --warning: #875800;
+        --warning-soft: #fdf3df;
+        --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.6 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+
+      main {
+        display: grid;
+        gap: 20px;
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 32px 24px 56px;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+
+      h2 {
+        font-size: 17px;
+        font-weight: 600;
+      }
+
+      h3 {
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      .hint {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .ltr {
+        direction: ltr;
+        unicode-bidi: isolate;
+      }
+
+      .mono {
+        font-family: var(--mono);
+      }
+
+      code {
+        font-family: var(--mono);
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+
+      /* The window's own header: what it is, and whether the key is there. */
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 24px;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+
+      .top p {
+        margin-top: 4px;
+      }
+
+      .key-state {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .key-state::before {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--faint);
+        content: '';
+      }
+
+      .key-state.ready::before {
+        background: #2fb344;
+      }
+
+      .key-state.missing {
+        color: var(--danger);
+      }
+
+      .key-state.missing::before {
+        background: var(--danger);
+      }
+
+      .banner {
+        padding: 12px 16px;
+        border: 1px solid #f1c7c3;
+        border-radius: 10px;
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .banner code {
+        display: block;
+        margin-top: 4px;
+        color: var(--text);
+      }
+
+      .card {
+        padding: 24px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface);
+      }
+
+      .card-head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+      }
+
+      .card > h2 {
+        margin-bottom: 20px;
+      }
+
+      .count {
+        margin-inline-start: 6px;
+        color: var(--faint);
+        font-weight: 400;
+      }
+
+      form {
+        display: grid;
+        gap: 24px;
+      }
+
+      .field {
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      label.title,
+      legend {
+        padding: 0;
+        font-weight: 500;
+      }
+
+      legend {
+        margin-bottom: 8px;
+      }
+
+      input[type='text'],
+      input[type='search'],
+      input[type='date'],
+      textarea {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        background: var(--surface);
+        color: inherit;
+        font: inherit;
+        transition: border-color 0.15s var(--ease);
+      }
+
+      input[type='text'],
+      input[type='date'] {
+        max-width: 480px;
+      }
+
+      textarea {
+        resize: vertical;
+      }
+
+      input:hover,
+      textarea:hover {
+        border-color: var(--faint);
+      }
+
+      input:focus-visible,
+      textarea:focus-visible,
+      button:focus-visible,
+      .choice:has(input:focus-visible),
+      .segments label:has(input:focus-visible) {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+      }
+
+      #device {
+        font-family: var(--mono);
+        font-size: 16px;
+        letter-spacing: 0.04em;
+      }
+
+      .device-state {
+        font-size: 13px;
+      }
+
+      .device-state.ok {
+        color: var(--success);
+      }
+
+      .device-state.bad {
+        color: var(--danger);
+      }
+
+      /* Two ways a code may be bound: one device, or any. */
+      .choices {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 12px;
+      }
+
+      .choice {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        padding: 14px 16px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        cursor: pointer;
+        transition:
+          border-color 0.15s var(--ease),
+          background-color 0.15s var(--ease);
+      }
+
+      .choice:hover {
+        border-color: var(--border-strong);
+      }
+
+      .choice:has(input:checked) {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+      }
+
+      .choice input {
+        margin: 5px 0 0;
+        accent-color: var(--primary);
+      }
+
+      .choice b {
+        display: block;
+        font-weight: 500;
+      }
+
+      .choice small {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .tag {
+        margin-inline-start: 6px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--primary);
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      /* How long the code works. */
+      .segments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .segments label {
+        position: relative;
+        padding: 6px 14px;
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        cursor: pointer;
+        transition:
+          border-color 0.15s var(--ease),
+          background-color 0.15s var(--ease),
+          color 0.15s var(--ease);
+      }
+
+      .segments label:hover {
+        border-color: var(--faint);
+      }
+
+      .segments input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .segments label:has(input:checked) {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+        color: var(--primary-hover);
+        font-weight: 500;
+      }
+
+      .period-summary {
+        color: var(--muted);
+      }
+
+      .period-summary strong {
+        color: var(--text);
+        font-weight: 500;
+      }
+
+      button {
+        padding: 8px 18px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+        transition:
+          background-color 0.15s var(--ease),
+          border-color 0.15s var(--ease),
+          transform 0.1s var(--ease);
+      }
+
+      button:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+
+      button:disabled {
+        cursor: default;
+        opacity: 0.55;
+      }
+
+      button.primary {
+        background: var(--primary);
+        color: #ffffff;
+      }
+
+      button.primary:hover:not(:disabled) {
+        background: var(--primary-hover);
+      }
+
+      button.secondary {
+        border-color: var(--border-strong);
+        background: var(--surface);
+        color: var(--text);
+      }
+
+      button.secondary:hover:not(:disabled) {
+        background: var(--surface-2);
+      }
+
+      button.small {
+        padding: 4px 12px;
+        font-size: 13px;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .form-error {
+        color: var(--danger);
+      }
+
+      .feedback {
+        color: var(--success);
+        font-size: 14px;
+      }
+
+      /* The code just made, ready to send. */
+      .result {
+        display: grid;
+        gap: 14px;
+        margin-top: 24px;
+        padding: 20px;
+        border: 1px solid #b7d0ef;
+        border-radius: 12px;
+        background: #f5f9fe;
+      }
+
+      .result p {
+        color: var(--muted);
+      }
+
+      .code-box {
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.5;
+        text-align: left;
+        word-break: break-all;
+        user-select: all;
+      }
+
+      details summary {
+        color: var(--muted);
+        font-size: 14px;
+        cursor: pointer;
+      }
+
+      .message {
+        margin: 10px 0 0;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: var(--surface);
+        font: inherit;
+        font-size: 14px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      /* Codes made so far. */
+      #search {
+        width: min(100%, 340px);
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+
+      th {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 500;
+        text-align: start;
+        white-space: nowrap;
+      }
+
+      td {
+        padding: 10px;
+        border-bottom: 1px solid #eceff3;
+        vertical-align: middle;
+      }
+
+      tbody tr:hover {
+        background: #f8f9fb;
+      }
+
+      td.device {
+        font-family: var(--mono);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+
+      td.when {
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      td.note {
+        max-width: 220px;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+
+      td.copy {
+        text-align: end;
+      }
+
+      .state {
+        margin-inline-start: 6px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+      }
+
+      .state.ended {
+        background: var(--surface-2);
+        color: var(--muted);
+      }
+
+      .state.soon {
+        background: var(--warning-soft);
+        color: var(--warning);
+      }
+
+      .empty {
+        padding: 20px 0 8px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      .log-path {
+        margin-top: 14px;
+        color: var(--faint);
+        font-size: 13px;
+      }
+
+      /* What a pasted code says. */
+      .check {
+        display: grid;
+        gap: 12px;
+      }
+
+      .verdict {
+        padding: 14px 16px;
+        border-radius: 10px;
+      }
+
+      .verdict.good {
+        background: var(--success-soft);
+      }
+
+      .verdict.bad {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .verdict h3 {
+        margin-bottom: 8px;
+        font-size: 15px;
+      }
+
+      .verdict.good h3 {
+        color: var(--success);
+      }
+
+      .verdict dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 4px 20px;
+        margin: 0;
+      }
+
+      .verdict dt {
+        color: var(--muted);
+      }
+
+      .verdict dd {
+        margin: 0;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 20px 16px 40px;
+        }
+
+        .card {
+          padding: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="top">
+        <div>
+          <h1>أكواد التفعيل</h1>
+          <p class="muted">كود لكل عميل باسمه، بيشتغل على جهازه بس ولحد التاريخ اللي تختاره.</p>
+        </div>
+        <p class="key-state" id="key-state">جاري التحميل…</p>
+      </header>
+
+      <div class="banner" id="no-key" role="alert" hidden>
+        مفيش مفتاح بيع على الجهاز ده، فمش هينفع تعمل أكواد. المفتاح المفروض يكون في:
+        <code dir="ltr" id="key-path"></code>
+      </div>
+      <div class="banner" id="lost" role="alert" hidden>
+        الشاشة دي فقدت الاتصال. اقفلها وافتحها تاني من الملف
+        <code dir="ltr">Activation-Codes.cmd</code>
+      </div>
+
+      <section class="card" aria-labelledby="new-title">
+        <h2 id="new-title">كود جديد</h2>
+        <form id="issue-form" novalidate>
+          <div class="field">
+            <label class="title" for="name">اسم العميل</label>
+            <input id="name" type="text" maxlength="120" autocomplete="off" placeholder="مثلًا: سنتر النور" />
+            <p class="hint">بيظهر جوه البرنامج: «نسخة مرخصة لـ …»</p>
+          </div>
+
+          <fieldset class="field">
+            <legend>الجهاز</legend>
+            <div class="choices">
+              <label class="choice">
+                <input type="radio" name="scope" value="device" checked />
+                <span>
+                  <b>جهاز واحد <span class="tag">الأنسب</span></b>
+                  <small>مايفتحش غير على الجهاز اللي رقمه تحت، فلو اتبعت لحد تاني مش هيشتغل عنده.</small>
+                </span>
+              </label>
+              <label class="choice">
+                <input type="radio" name="scope" value="any" />
+                <span>
+                  <b>أي جهاز</b>
+                  <small>بيفتح على أي جهاز، فممكن يتشارك. استخدمه للتجربة بس.</small>
+                </span>
+              </label>
+            </div>
+            <div class="field" id="device-field">
+              <label class="title" for="device">رقم جهاز العميل</label>
+              <input
+                id="device"
+                type="text"
+                dir="ltr"
+                maxlength="24"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="XXXX-XXXX-XXXX-XXXX"
+              />
+              <p class="device-state" id="device-state" aria-live="polite"></p>
+              <p class="hint">
+                العميل بيلاقيه في أول شاشة في البرنامج تحت «رقم هذا الجهاز»، وجنبه زرار ينسخه.
+              </p>
+            </div>
+          </fieldset>
+
+          <fieldset class="field">
+            <legend>المدة</legend>
+            <div class="segments" id="periods">
+              <label><input type="radio" name="period" value="d14" />تجربة 14 يوم</label>
+              <label><input type="radio" name="period" value="m1" checked />شهر</label>
+              <label><input type="radio" name="period" value="m3" />3 شهور</label>
+              <label><input type="radio" name="period" value="m6" />6 شهور</label>
+              <label><input type="radio" name="period" value="y1" />سنة</label>
+              <label><input type="radio" name="period" value="date" />تاريخ معين</label>
+              <label><input type="radio" name="period" value="none" />من غير نهاية</label>
+            </div>
+            <input id="until" type="date" aria-label="آخر يوم" hidden />
+            <p class="period-summary" id="period-summary" aria-live="polite"></p>
+          </fieldset>
+
+          <div class="field">
+            <label class="title" for="note">ملاحظة <span class="muted">(اختياري)</span></label>
+            <input id="note" type="text" maxlength="300" autocomplete="off" placeholder="مثلًا: اتدفع 1500 جنيه" />
+            <p class="hint">بتظهر في السجل عندك بس، مش جوه الكود.</p>
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="primary" id="issue">اعمل الكود</button>
+            <p class="form-error" id="issue-error" role="alert" hidden></p>
+          </div>
+        </form>
+
+        <div class="result" id="result" hidden>
+          <div>
+            <h3>الكود جاهز</h3>
+            <p id="result-summary"></p>
+          </div>
+          <div class="code-box" dir="ltr" id="result-code"></div>
+          <div class="actions">
+            <button type="button" class="primary" id="copy-code">نسخ الكود</button>
+            <button type="button" class="secondary" id="copy-message">نسخ رسالة للعميل</button>
+            <span class="feedback" id="copied" role="status"></span>
+          </div>
+          <details>
+            <summary>الرسالة اللي بتتنسخ للعميل</summary>
+            <pre class="message" id="message"></pre>
+          </details>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="log-title">
+        <div class="card-head">
+          <h2 id="log-title">الأكواد اللي اتعملت<span class="count" id="log-count"></span></h2>
+          <input id="search" type="search" placeholder="دور بالاسم أو رقم الجهاز أو الملاحظة" aria-label="بحث" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>اتعمل يوم</th>
+                <th>العميل</th>
+                <th>الجهاز</th>
+                <th>المدة</th>
+                <th>ملاحظة</th>
+                <th><span hidden>نسخ</span></th>
+              </tr>
+            </thead>
+            <tbody id="log-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="log-empty" hidden></p>
+        <p class="log-path">السجل محفوظ في: <code dir="ltr" id="log-path"></code></p>
+      </section>
+
+      <section class="card" aria-labelledby="check-title">
+        <h2 id="check-title">فحص كود</h2>
+        <form class="check" id="check-form" novalidate>
+          <p class="muted">الصق أي كود عشان تعرف هو لمين، ولحد امتى، وعلى أنهي جهاز.</p>
+          <textarea id="check-code" rows="3" dir="ltr" class="mono" spellcheck="false" aria-label="الكود"></textarea>
+          <div class="actions">
+            <button type="submit" class="secondary">افحص</button>
+          </div>
+          <div id="check-result" aria-live="polite"></div>
+        </form>
+      </section>
+    </main>
+
+    <script type="module">
+      import {
+        addDays,
+        addMonths,
+        formatDeviceId,
+        isDeviceId,
+        localDate,
+        normalizeDeviceId,
+      } from '/shared.mjs';
+
+      const $ = (id) => document.getElementById(id);
+
+      // The secret comes once in the address; it is kept for this window only, so a reload works.
+      const token = (() => {
+        const given = new URLSearchParams(location.search).get('t');
+        if (given) {
+          sessionStorage.setItem('codes-token', given);
+          history.replaceState(null, '', '/');
+        }
+        return given || sessionStorage.getItem('codes-token') || '';
+      })();
+
+      let lost = false;
+      function connectionLost() {
+        lost = true;
+        $('lost').hidden = false;
+        $('issue').disabled = true;
+      }
+
+      async function api(path, body) {
+        const options = {
+          method: body === undefined ? 'GET' : 'POST',
+          headers: { 'x-codes-token': token },
+          cache: 'no-store',
+        };
+        if (body !== undefined) {
+          options.headers['content-type'] = 'application/json';
+          options.body = JSON.stringify(body);
+        }
+        let response;
+        try {
+          response = await fetch(path, options);
+        } catch {
+          connectionLost();
+          throw new Error('lost');
+        }
+        if (response.status === 403) {
+          connectionLost();
+          throw new Error('lost');
+        }
+        if (response.status === 204) {
+          return {};
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const error = new Error(data.error || 'failed');
+          error.code = data.error || 'failed';
+          throw error;
+        }
+        return data;
+      }
+
+      // Stay alive while the window is open; say goodbye when it closes.
+      setInterval(() => api('/api/ping', {}).catch(() => {}), 30_000);
+      addEventListener('pagehide', () => {
+        navigator.sendBeacon(`/api/bye?t=${encodeURIComponent(token)}`);
+      });
+
+      const shortDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+      const longDate = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+      const spelled = (iso) => {
+        const [year, month, day] = iso.split('-').map(Number);
+        return longDate.format(new Date(Date.UTC(year, month - 1, day)));
+      };
+
+      /** An element with text, never markup: names and notes are shown as typed. */
+      function el(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text !== undefined) {
+          node.textContent = text;
+        }
+        if (className) {
+          node.className = className;
+        }
+        return node;
+      }
+
+      function ltr(text, className = 'ltr') {
+        const node = el('bdi', text, className);
+        node.dir = 'ltr';
+        return node;
+      }
+
+      // ---- New code ----------------------------------------------------------------------
+
+      const form = $('issue-form');
+      const scope = () => form.elements.scope.value;
+      const period = () => form.elements.period.value;
+
+      function lastDay() {
+        const today = localDate();
+        switch (period()) {
+          case 'd14':
+            return addDays(today, 14);
+          case 'm1':
+            return addMonths(today, 1);
+          case 'm3':
+            return addMonths(today, 3);
+          case 'm6':
+            return addMonths(today, 6);
+          case 'y1':
+            return addMonths(today, 12);
+          case 'date':
+            return $('until').value;
+          default:
+            return '';
+        }
+      }
+
+      function showPeriod() {
+        const custom = period() === 'date';
+        $('until').hidden = !custom;
+        $('until').min = localDate();
+        const summary = $('period-summary');
+        summary.replaceChildren();
+        if (period() === 'none') {
+          summary.textContent = 'الكود مش هيخلص.';
+          return;
+        }
+        const day = lastDay();
+        if (!day) {
+          summary.textContent = 'اختار آخر يوم يشتغل فيه الكود.';
+          return;
+        }
+        summary.append('آخر يوم يشتغل فيه: ', el('strong', spelled(day)));
+      }
+
+      function showDevice() {
+        const any = scope() === 'any';
+        $('device-field').hidden = any;
+        const state = $('device-state');
+        const typed = $('device').value.trim();
+        state.className = 'device-state';
+        if (any || !typed) {
+          state.textContent = '';
+        } else if (isDeviceId(typed)) {
+          state.className = 'device-state ok';
+          state.textContent = 'الرقم سليم: ';
+          state.append(ltr(formatDeviceId(normalizeDeviceId(typed)), 'mono'));
+        } else {
+          state.className = 'device-state bad';
+          state.textContent =
+            'الرقم ناقص أو فيه حرف غلط. هو 16 حرف ورقم، زي ما بيظهر عند العميل بالظبط.';
+        }
+      }
+
+      form.addEventListener('change', () => {
+        showPeriod();
+        showDevice();
+      });
+      $('device').addEventListener('input', showDevice);
+      $('until').addEventListener('input', showPeriod);
+
+      const issueErrors = {
+        name_required: 'اكتب اسم العميل.',
+        name_too_long: 'اسم العميل أطول من 120 حرف.',
+        device_required: 'اكتب رقم جهاز العميل، أو اختار «أي جهاز».',
+        device_invalid: 'رقم الجهاز ناقص أو فيه حرف غلط.',
+        date_required: 'اختار آخر يوم يشتغل فيه الكود.',
+        date_invalid: 'اختار تاريخ صحيح.',
+        date_past: 'اختار النهارده أو يوم بعده.',
+        no_key: 'مفيش مفتاح بيع على الجهاز ده.',
+        failed: 'حصلت مشكلة ومتعملش الكود. جرب تاني.',
+      };
+
+      function showIssueError(code) {
+        const message = $('issue-error');
+        message.textContent = issueErrors[code] ?? issueErrors.failed;
+        message.hidden = false;
+      }
+
+      function customerMessage(payload, code) {
+        const lines = [
+          'مرحبًا،',
+          `هذا كود تفعيل البرنامج الخاص بـ ${payload.name}:`,
+          '',
+          code,
+          '',
+          'طريقة التفعيل: افتح البرنامج، والصق الكود في خانة «كود التفعيل»، ثم اضغط «تفعيل».',
+          payload.device
+            ? `يعمل هذا الكود على جهاز واحد فقط، رقمه ${formatDeviceId(payload.device)}.`
+            : 'يعمل هذا الكود على أي جهاز.',
+          payload.expires
+            ? `وهو صالح حتى يوم ${shortDate(payload.expires)}.`
+            : 'وهو صالح بلا مدة انتهاء.',
+        ];
+        return lines.join('\n');
+      }
+
+      let made = null;
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        $('issue-error').hidden = true;
+        const name = $('name').value.trim();
+        const device = scope() === 'device' ? $('device').value.trim() : '';
+        const expires = lastDay();
+        if (!name) {
+          return showIssueError('name_required');
+        }
+        if (scope() === 'device' && !device) {
+          return showIssueError('device_required');
+        }
+        if (device && !isDeviceId(device)) {
+          return showIssueError('device_invalid');
+        }
+        if (period() === 'date' && !expires) {
+          return showIssueError('date_required');
+        }
+        if (expires && expires < localDate()) {
+          return showIssueError('date_past');
+        }
+        $('issue').disabled = true;
+        try {
+          const { code, payload } = await api('/api/issue', {
+            name,
+            device,
+            expires,
+            note: $('note').value,
+          });
+          made = { code, payload, message: customerMessage(payload, code) };
+          showResult();
+          form.reset();
+          showPeriod();
+          showDevice();
+          await loadLog();
+        } catch (error) {
+          if (!lost) {
+            showIssueError(error.code);
+          }
+        } finally {
+          $('issue').disabled = lost;
+        }
+      });
+
+      function showResult() {
+        const { code, payload, message } = made;
+        const summary = $('result-summary');
+        summary.replaceChildren(`لـ ${payload.name}، `);
+        if (payload.device) {
+          summary.append('على جهاز ', ltr(formatDeviceId(payload.device), 'mono'), '، ');
+        } else {
+          summary.append('على أي جهاز، ');
+        }
+        summary.append(payload.expires ? `لحد ${shortDate(payload.expires)}.` : 'من غير نهاية.');
+        $('result-code').textContent = code;
+        $('message').textContent = message;
+        $('copied').textContent = '';
+        $('result').hidden = false;
+        $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      let copiedTimer = 0;
+      async function copy(text, done, select) {
+        try {
+          await navigator.clipboard.writeText(text);
+          done.textContent = 'اتنسخ';
+          clearTimeout(copiedTimer);
+          copiedTimer = setTimeout(() => (done.textContent = ''), 2500);
+        } catch {
+          if (select) {
+            getSelection().selectAllChildren(select);
+          }
+        }
+      }
+
+      $('copy-code').addEventListener('click', () => copy(made.code, $('copied'), $('result-code')));
+      $('copy-message').addEventListener('click', () => copy(made.message, $('copied'), $('message')));
+
+      // ---- Codes made so far ----------------------------------------------------------------
+
+      let entries = [];
+
+      async function loadLog() {
+        const data = await api('/api/log');
+        entries = data.entries;
+        $('log-count').textContent = data.total ? `${data.total}` : '';
+        showLog();
+      }
+
+      function showLog() {
+        const query = $('search').value.trim().toLowerCase();
+        const deviceQuery = normalizeDeviceId(query);
+        const today = localDate();
+        const soon = addDays(today, 14);
+        const shown = entries.filter(
+          (entry) =>
+            !query ||
+            String(entry.name ?? '').toLowerCase().includes(query) ||
+            String(entry.note ?? '').toLowerCase().includes(query) ||
+            (deviceQuery && String(entry.device ?? '').includes(deviceQuery)),
+        );
+        const rows = shown.map((entry) => {
+          const row = el('tr');
+          row.append(el('td', shortDate(entry.issued), 'when'));
+          row.append(el('td', entry.name));
+          const device = el('td', '', 'device');
+          if (entry.device) {
+            device.append(ltr(formatDeviceId(entry.device)));
+          } else {
+            device.textContent = 'أي جهاز';
+            device.style.fontFamily = 'inherit';
+          }
+          row.append(device);
+          const term = el('td');
+          if (entry.expires) {
+            term.append(`لحد ${shortDate(entry.expires)}`);
+            if (entry.expires < today) {
+              term.append(el('span', 'خلص', 'state ended'));
+            } else if (entry.expires <= soon) {
+              term.append(el('span', 'قرب يخلص', 'state soon'));
+            }
+          } else {
+            term.textContent = 'من غير نهاية';
+          }
+          row.append(term);
+          row.append(el('td', entry.note || '', 'note'));
+          const action = el('td', '', 'copy');
+          const button = el('button', 'نسخ الكود', 'secondary small');
+          button.type = 'button';
+          const done = el('span', '', 'feedback');
+          button.addEventListener('click', () =>
+            copy(entry.code, done).then(() => {
+              button.textContent = done.textContent ? 'اتنسخ' : 'نسخ الكود';
+              setTimeout(() => (button.textContent = 'نسخ الكود'), 2500);
+            }),
+          );
+          action.append(button);
+          row.append(action);
+          return row;
+        });
+        $('log-rows').replaceChildren(...rows);
+        const empty = $('log-empty');
+        empty.hidden = rows.length > 0;
+        empty.textContent = entries.length ? 'مفيش أكواد بالبحث ده.' : 'لسه معملتش أي كود.';
+      }
+
+      $('search').addEventListener('input', showLog);
+
+      // ---- Check a code ---------------------------------------------------------------------
+
+      $('check-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const box = $('check-result');
+        const code = $('check-code').value.trim();
+        if (!code) {
+          box.replaceChildren(el('p', 'الصق الكود الأول.', 'form-error'));
+          return;
+        }
+        let result;
+        try {
+          result = await api('/api/check', { code });
+        } catch {
+          return;
+        }
+        if (!result.ok) {
+          const verdict = el('div', '', 'verdict bad');
+          verdict.append(
+            el(
+              'p',
+              result.reason === 'not_a_code'
+                ? 'ده مش كود تفعيل.'
+                : 'الكود ده مش سليم: مش معمول بمفتاحك، أو اتغير فيه حرف.',
+            ),
+          );
+          box.replaceChildren(verdict);
+          return;
+        }
+        const p = result.payload;
+        const verdict = el('div', '', 'verdict good');
+        verdict.append(el('h3', 'كود سليم، معمول بمفتاحك'));
+        const facts = el('dl');
+        const add = (label, value) => {
+          facts.append(el('dt', label));
+          const dd = el('dd');
+          dd.append(value);
+          facts.append(dd);
+        };
+        add('العميل', p.name);
+        add('اتعمل يوم', shortDate(p.issued));
+        add('الجهاز', p.device ? ltr(formatDeviceId(p.device), 'mono') : 'أي جهاز');
+        if (p.expires) {
+          add(
+            'المدة',
+            p.expires < result.today
+              ? `خلص بعد يوم ${shortDate(p.expires)}`
+              : `شغال لحد ${shortDate(p.expires)}`,
+          );
+        } else {
+          add('المدة', 'من غير نهاية');
+        }
+        if (p.v === 1) {
+          add('النوع', 'كود قديم: بيشتغل على أي جهاز ومن غير نهاية');
+        }
+        verdict.append(facts);
+        box.replaceChildren(verdict);
+      });
+
+      // ---- Start ----------------------------------------------------------------------------
+
+      async function start() {
+        showPeriod();
+        showDevice();
+        let status;
+        try {
+          status = await api('/api/status');
+        } catch {
+          return;
+        }
+        const state = $('key-state');
+        if (status.keyReady) {
+          state.className = 'key-state ready';
+          state.textContent = 'مفتاح البيع جاهز';
+        } else {
+          state.className = 'key-state missing';
+          state.textContent = 'مفيش مفتاح بيع';
+          $('key-path').textContent = status.keyPath;
+          $('no-key').hidden = false;
+          $('issue').disabled = true;
+        }
+        $('log-path').textContent = status.logPath;
+        await loadLog().catch(() => {});
+      }
+
+      start();
+    </script>
+  </body>
+</html>

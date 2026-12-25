@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, OnInit, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterOutlet } from '@angular/router';
 import { applyBranding } from './core/branding';
@@ -9,6 +9,9 @@ import { Feature } from './core/features';
 import { SetupPage } from './pages/setup/setup.page';
 import { ActivationPage } from './pages/activation/activation.page';
 import { LicenseService } from './core/license';
+
+/** How often, at most, a window coming back into view checks its code again. */
+const recheckMs = 60 * 60 * 1000;
 
 const problemMessages: Record<DatabaseProblem, string> = {
   unsupported:
@@ -30,6 +33,9 @@ export class App implements OnInit {
   private readonly title = inject(Title);
   private readonly router = inject(Router);
   private readonly licenses = inject(LicenseService);
+  private readonly doc = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private lastCheck = 0;
 
   protected readonly lookup = signal<CentreLookup | null>(null);
   /** Null while the saved activation code is being checked. */
@@ -57,12 +63,34 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     // Nothing opens, not even the data on this device, before the copy is activated.
+    this.lastCheck = Date.now();
     void this.licenses.load().then((license) => {
       this.licensed.set(license !== null);
       if (license) {
         this.openCentre();
       }
     });
+
+    // A window left open for days must still stop when its code reaches its last day: check
+    // again when it comes back into view, at most once an hour.
+    const doc = this.doc;
+    const recheck = () => {
+      if (
+        doc.visibilityState !== 'visible' ||
+        this.licensed() !== true ||
+        Date.now() - this.lastCheck < recheckMs
+      ) {
+        return;
+      }
+      this.lastCheck = Date.now();
+      void this.licenses.load().then((license) => {
+        if (!license) {
+          this.licensed.set(false);
+        }
+      });
+    };
+    doc.addEventListener('visibilitychange', recheck);
+    this.destroyRef.onDestroy(() => doc.removeEventListener('visibilitychange', recheck));
   }
 
   protected activated(): void {

@@ -9,6 +9,11 @@ export class Clock {
     const now = new Date();
     return isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
   }
+
+  /** Milliseconds since 1970 on this device's clock. */
+  now(): number {
+    return Date.now();
+  }
 }
 
 function isoDate(year: number, month: number, day: number): string {
@@ -30,6 +35,15 @@ export function addDays(value: string, days: number): string {
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + days));
   return isoDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+}
+
+/** Whole days from one "yyyy-MM-dd" date to another: "2026-12-25" → "2027-01-01" is 7. */
+export function daysBetween(from: string, to: string): number {
+  const utc = (value: string) => {
+    const [year, month, day] = value.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
 }
 
 /** Day of the week of a "yyyy-MM-dd" date; 0 = Sunday, as in group schedules. */

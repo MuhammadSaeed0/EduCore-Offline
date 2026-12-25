@@ -9,8 +9,10 @@ uses a free Cloudflare plan; do not buy anything or turn on a paid plan.
   internet**: each customer's data is stored in their own browser (SQLite in the browser's private
   storage, OPFS). Cloudflare only serves the files.
 - Once opened, the app installs itself as a desktop/phone app and keeps working with no internet.
-- Each copy must be activated with a code the seller issues (`scripts/license.mjs`). The code
-  names the customer and is checked on the device with a public key built into the app.
+- Each copy must be activated with a code the seller issues (`Activation-Codes.cmd` or
+  `scripts/license.mjs`). The code names the customer, can be tied to the device number shown on
+  the activation page and can have a last day. It is checked on the device with a public key built
+  into the app.
 
 ## 1. Build settings (Cloudflare Pages, connected to this Git repository)
 
@@ -41,10 +43,12 @@ Every push to `main` deploys again. A deploy takes a few minutes.
 
 Open the `https://<project>.pages.dev` address. Expected:
 
-1. The page "تفعيل البرنامج" asks for an activation code.
+1. The page "تفعيل البرنامج" shows the device number under "رقم هذا الجهاز" and asks for an
+   activation code.
 2. A wrong code shows "كود التفعيل غير صحيح".
-3. A code made with `node scripts/license.mjs issue "Name"` opens the first-run setup, and the
-   name appears under it as "نسخة مرخصة لـ …".
+3. A code made for that number, with `Activation-Codes.cmd` or with
+   `node scripts/license.mjs issue "Name" --device <number> --days 14`, opens the first-run setup,
+   and the name appears under it as "نسخة مرخصة لـ …".
 4. In Chrome DevTools → Application → Service Workers, `ngsw-worker.js` is activated.
 
 ## 3. Only paying customers can open the site (Cloudflare Access)

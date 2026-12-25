@@ -23,7 +23,7 @@ npx ng build        # dist/EduCore-Offline/browser
 - `npm run package`: builds the copy that is sent to customers, `release/EduCore-Offline/` and
   `release/EduCore-Offline-<date>.zip`. The customer extracts the ZIP and double-clicks
   `EduCore.cmd`; `README.html` next to it explains every step in Arabic. The copy still needs an
-  activation code.
+  activation code made for the customer's device (see below).
 
 Both run `launcher/server.ps1` with Windows PowerShell, so there is nothing to install: it serves
 the app to this computer only and opens it in a window of its own, in a Chrome (or Edge) profile of
@@ -42,13 +42,38 @@ e-mail addresses can open the site.
 ## Activation codes (seller only)
 
 Every copy is activated with a code that names the customer. Codes are signed with the seller's
-private key and checked in the app with the public key in `src/app/core/license-key.ts`.
+private key and checked in the app, offline, with the public key in `src/app/core/license-key.ts`.
+A code can be tied to one device, and it can have a last day:
+
+- **One device.** The activation page shows the device's number, `XXXX-XXXX-XXXX-XXXX`, whose last
+  symbol is a check, so a mistyped number is caught. The number comes from a key pair the browser
+  keeps for the app and cannot export, so a code made for it opens no other computer. Clearing the
+  app's site data, a new browser profile or a new computer means a new number and a new code.
+- **A last day.** The code works up to and including that day. From 14 days before, managers see
+  a reminder on the home page; a new code goes in the data and licence tab of Settings and leaves
+  the data alone. After the last day the app opens on the activation page, with the data kept.
+  Setting the computer's clock more than two days behind the last time the app was opened stops it
+  until the clock is right again. If a customer's clock was once set ahead by mistake, a new code
+  clears this, because the app remembers that time per code.
+
+Double-click `Activation-Codes.cmd` (needs Node.js) for a window that makes codes: the customer's
+name, one device or any device, the period, and a note for yourself. It gives the code with a
+message ready to send, keeps a searchable history, and checks any code pasted into it. Only this
+computer can reach the window, and the tool stops when the window is closed.
+
+The same from the command line:
 
 ```bash
-node scripts/license.mjs keygen                  # once: makes the key pair
-node scripts/license.mjs issue "Customer name"   # prints a code to send to the customer
-node scripts/license.mjs verify <code>           # checks a code
+node scripts/license.mjs issue "Customer name" --device XXXX-XXXX-XXXX-XXXX --months 1
+node scripts/license.mjs issue "Customer name" --device XXXX-XXXX-XXXX-XXXX --until 2027-06-30 --note "paid"
+node scripts/license.mjs issue "Customer name" --days 14   # any device, for a trial
+node scripts/license.mjs verify <code>
+node scripts/license.mjs keygen                            # made once already; it refuses to replace the key
 ```
+
+Every code made is added to `issued.jsonl` next to the private key (or to the file in
+`EDUCORE_LICENSE_LOG`). Codes made before device numbers existed (version 1) still open any copy,
+with no last day.
 
 The private key lives in `~/.educore-license/private-key.pem` (or the path in
 `EDUCORE_LICENSE_KEY`). Never commit or share it, and keep a backup: without it no new codes can
