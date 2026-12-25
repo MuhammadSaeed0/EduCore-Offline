@@ -74,7 +74,7 @@ describe('local API: the branding editor', () => {
     ).toMatchObject({ errors: { fontSize: ['out_of_range'], radius: ['out_of_range'] } });
     expect(
       (await api.put('/api/branding', { themes: { allowed: ['tabler'], default: 'tabler' } })).body,
-    ).toMatchObject({ errors: { themes: ['platform_only'] } });
+    ).toMatchObject({ errors: { allowedThemes: ['platform_only'] } });
 
     // The top navigation needs advanced branding: kept, not applied, while it is off.
     await api.put('/api/features/advanced_branding', { enabled: false });
@@ -97,6 +97,46 @@ describe('local API: the branding editor', () => {
       'التخطيط والدخول',
       'الألوان الأساسية: \u2066#1d4ed8\u2069',
     ]);
+  });
+
+  it('lets the manager pick the ready design the centre opens in', async () => {
+    const api = await backendHarness();
+    await api.setUp();
+    const all = ['tabler', 'brightleaf', 'urbix', 'sneat', 'shams'];
+    expect((await api.get('/api/branding')).body).toMatchObject({
+      themes: { allowed: all, default: 'tabler' },
+    });
+
+    for (const [chosen, code] of [
+      ['neon', 'out_of_range'],
+      ['', 'required'],
+      [5, 'out_of_range'],
+    ] as const) {
+      expect((await api.put('/api/branding', { themes: { default: chosen } })).body).toMatchObject({
+        errors: { defaultTheme: [code] },
+      });
+    }
+
+    // Saved with the centre's own colour cleared, so the design shows as it was made.
+    await api.put('/api/branding', { colors: { primaryColor: '#0e7c66' } });
+    const saved = await api.put('/api/branding', {
+      themes: { default: 'shams' },
+      colors: { primaryColor: null, primaryHoverColor: null, accentColor: null },
+    });
+    expect(saved.body).toMatchObject({
+      primaryColor: null,
+      themes: { allowed: all, default: 'shams' },
+    });
+    // Every page opens in it; without the switcher it is the only one offered.
+    const centre = (await api.get('/api/centre')).body as {
+      branding: { themes: { allowed: string[]; default: string } };
+    };
+    expect(centre.branding.themes).toEqual({ allowed: ['shams'], default: 'shams' });
+
+    const trail = (await api.get('/api/audit?area=settings')).body as { items: AuditItem[] };
+    expect(describeAudit(trail.items[0])).toBe(
+      'الألوان الأساسية: اللون الافتراضي، الثيمات الجاهزة: شمس',
+    );
   });
 
   it('stores the logo and the sign-in picture, and shows them on every page', async () => {

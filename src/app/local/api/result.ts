@@ -44,6 +44,8 @@ export const ErrorCodes = {
   invalidImage: 'invalid_image',
   tooLarge: 'too_large',
   platformOnly: 'platform_only',
+  /** A choice not open to the centre (a design outside the allowed list). */
+  notAllowed: 'not_allowed',
   tooBright: 'too_bright',
   monthClosed: 'month_closed',
   alreadyClosed: 'already_closed',

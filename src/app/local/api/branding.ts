@@ -10,6 +10,7 @@ import {
   textContrast,
 } from './colors';
 import {
+  brandingThemes,
   effectiveBranding,
   imageUrl,
   storedBranding,
@@ -127,6 +128,23 @@ interface Sections {
   } | null;
   fonts?: { font: number | null; fontSize: number | null; lineHeight: number | null };
   shape?: { radius: number | null; density: number; shadow: number | null };
+  /** The design the centre opens in. */
+  theme?: string;
+}
+
+/** The manager's pick of a ready design; the list itself is not the manager's to change. */
+function readTheme(input: Record<string, unknown>, errors: ValidationErrors): string {
+  if (input['allowed'] !== undefined && input['allowed'] !== null) {
+    errors.add('allowedThemes', ErrorCodes.platformOnly);
+  }
+  const value = input['default'];
+  const chosen = typeof value === 'string' ? value.trim() : value == null ? '' : null;
+  if (chosen === '') {
+    errors.add('defaultTheme', ErrorCodes.required);
+  } else if (chosen === null || !(brandingThemes as readonly string[]).includes(chosen)) {
+    errors.add('defaultTheme', ErrorCodes.outOfRange);
+  }
+  return chosen ?? '';
 }
 
 function readColors(input: Record<string, unknown>, errors: ValidationErrors) {
@@ -275,9 +293,9 @@ function readSections(body: unknown, advanced: boolean, errors: ValidationErrors
     const shadow = choice(shape['shadow'], shadowNames, 'shadow', errors);
     sections.shape = { radius, density, shadow };
   }
-  // There is no platform here to choose the designs a centre may use.
-  if (section('themes')) {
-    errors.add('themes', ErrorCodes.platformOnly);
+  const themes = section('themes');
+  if (themes) {
+    sections.theme = readTheme(themes, errors);
   }
   return sections;
 }
@@ -301,6 +319,10 @@ async function update(ctx: RequestContext, body: unknown): Promise<Result<unknow
   const row = await ensureRow(ctx);
   if (s.general?.loginStyle === LoginStyle.image && row.login_image_version === null) {
     return Results.invalid('loginStyle', ErrorCodes.missingImage);
+  }
+  const themes = storedThemes(row);
+  if (s.theme !== undefined && !themes.allowed.includes(s.theme)) {
+    return Results.invalid('defaultTheme', ErrorCodes.notAllowed);
   }
 
   const sets: string[] = [];
@@ -366,6 +388,10 @@ async function update(ctx: RequestContext, body: unknown): Promise<Result<unknow
       density: densityNames[s.shape.density],
       shadow: s.shape.shadow === null ? null : shadowNames[s.shape.shadow],
     };
+  }
+  if (s.theme !== undefined) {
+    set('default_theme', s.theme);
+    changed['Themes'] = { allowed: themes.allowed, default: s.theme };
   }
   if (sets.length > 0) {
     set('updated_at', ctx.clock.now());

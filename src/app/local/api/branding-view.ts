@@ -108,8 +108,8 @@ export function tokensOf(row: BrandingRow): BrandingTokens {
 }
 
 /**
- * The designs offered. There is no platform here to pick them: every design is offered, and the
- * stored default (or the first design) opens.
+ * The designs offered. There is no platform here to narrow them: every design is offered, and the
+ * one the manager picked (until then the first design) opens.
  */
 export function storedThemes(row: BrandingRow): ThemeChoice {
   const fallback = row.default_theme ?? defaultTheme;
