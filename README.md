@@ -61,6 +61,11 @@ name, one device or any device, the period, and a note for yourself. It gives th
 message ready to send, keeps a searchable history, and checks any code pasted into it. Only this
 computer can reach the window, and the tool stops when the window is closed.
 
+Codes can also be made from any computer on the online platform's admin site, on the page
+"النسخة الأوفلاين" (accounts with full access). It keeps the private key sealed with a passphrase
+that only the seller knows, and holds the ZIP that customers get. The two histories are separate:
+to see this tool's codes there, import `issued.jsonl` on that page.
+
 The same from the command line:
 
 ```bash

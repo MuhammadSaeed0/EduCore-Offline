@@ -9,8 +9,8 @@ uses a free Cloudflare plan; do not buy anything or turn on a paid plan.
   internet**: each customer's data is stored in their own browser (SQLite in the browser's private
   storage, OPFS). Cloudflare only serves the files.
 - Once opened, the app installs itself as a desktop/phone app and keeps working with no internet.
-- Each copy must be activated with a code the seller issues (`Activation-Codes.cmd` or
-  `scripts/license.mjs`). The code names the customer, can be tied to the device number shown on
+- Each copy must be activated with a code the seller issues (`Activation-Codes.cmd`,
+  `scripts/license.mjs`, or the page "النسخة الأوفلاين" on the online platform's admin site). The code names the customer, can be tied to the device number shown on
   the activation page and can have a last day. It is checked on the device with a public key built
   into the app.
 
@@ -35,7 +35,7 @@ Notes:
   Content-Security-Policy) and `no-cache` on `index.html` and the service-worker files so updates
   reach users. Keep it.
 - No secrets or environment variables are needed to build. The seller's private key is **not**
-  part of the build and must never be uploaded anywhere.
+  part of the build and must never be uploaded to Cloudflare or to this repository.
 
 Every push to `main` deploys again. A deploy takes a few minutes.
 
