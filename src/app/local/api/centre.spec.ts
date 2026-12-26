@@ -91,7 +91,7 @@ describe('local API: features, setup checklist and backups', () => {
     const old = await backendHarness();
     await old.setUp('سنتر من نسخة سابقة');
     await old.db.exec(
-      'DROP TABLE guardian_reminder_students; DROP TABLE guardian_reminders; PRAGMA user_version = 2;',
+      'DROP TABLE refunds; DROP TABLE guardian_reminder_students; DROP TABLE guardian_reminders; PRAGMA user_version = 2;',
     );
     const bytes = await old.db.exportBytes();
 

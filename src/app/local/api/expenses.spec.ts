@@ -110,6 +110,7 @@ describe('local API: expenses and the profit report', () => {
     expect((await api.get('/api/reports/profit?month=2026-12')).body).toEqual({
       month: '2026-12-01',
       cashReceivedPiasters: 20000,
+      refundedPiasters: 0,
       expensesPiasters: 9500,
       teacherPayoutsPiasters: 6000,
       netPiasters: 4500,

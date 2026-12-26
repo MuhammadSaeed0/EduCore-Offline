@@ -383,7 +383,12 @@ export interface PaymentListItem {
   method: number;
   recordedByName: string;
   isVoided: boolean;
+  refundedPiasters: number;
 }
+
+/** What was given back out of a payment `p`. */
+const refundedSql =
+  'COALESCE((SELECT SUM(r.amount_piasters) FROM refunds r WHERE r.payment_id = p.id), 0)';
 
 interface PaymentRow {
   id: number;
@@ -395,6 +400,7 @@ interface PaymentRow {
   method: number;
   recorded_by_name: string;
   voided_at: string | null;
+  refunded: number;
 }
 
 const paymentItem = (p: PaymentRow): PaymentListItem => ({
@@ -407,6 +413,7 @@ const paymentItem = (p: PaymentRow): PaymentListItem => ({
   method: p.method,
   recordedByName: p.recorded_by_name,
   isVoided: p.voided_at !== null,
+  refundedPiasters: p.refunded,
 });
 
 export async function getPayment(db: SqlExecutor, id: number): Promise<unknown | null> {
@@ -439,14 +446,37 @@ export async function getPayment(db: SqlExecutor, id: number): Promise<unknown |
     group_name: string;
     month: string;
     amount_piasters: number;
+    remaining: number;
   }>(
-    `SELECT a.charge_id, c.group_id, g.name AS group_name, c.month, a.amount_piasters
+    `SELECT a.charge_id, c.group_id, g.name AS group_name, c.month, a.amount_piasters,
+       c.amount_piasters - c.discount_piasters - c.paid_piasters AS remaining
      FROM payment_allocations a
      JOIN monthly_charges c ON c.id = a.charge_id
      JOIN study_groups g ON g.id = c.group_id
      WHERE a.payment_id = ? ORDER BY c.month, g.name`,
     [id],
   );
+  const refunds = await db.all<{
+    id: number;
+    charge_id: number;
+    group_name: string;
+    month: string;
+    amount_piasters: number;
+    refunded_on: string;
+    method: number;
+    reason: string;
+    recorded_by_name: string;
+    created_at: string;
+  }>(
+    `SELECT r.id, r.charge_id, g.name AS group_name, c.month, r.amount_piasters, r.refunded_on,
+       r.method, r.reason, r.recorded_by_name, r.created_at
+     FROM refunds r
+     JOIN monthly_charges c ON c.id = r.charge_id
+     JOIN study_groups g ON g.id = c.group_id
+     WHERE r.payment_id = ? ORDER BY r.refunded_on, r.id`,
+    [id],
+  );
+  const refunded = (rows: typeof refunds) => rows.reduce((sum, r) => sum + r.amount_piasters, 0);
   return {
     id: p.id,
     receiptNumber: p.receipt_number,
@@ -469,6 +499,21 @@ export async function getPayment(db: SqlExecutor, id: number): Promise<unknown |
       groupName: a.group_name,
       month: a.month,
       amountPiasters: a.amount_piasters,
+      refundedPiasters: refunded(refunds.filter((r) => r.charge_id === a.charge_id)),
+      chargeRemainingPiasters: a.remaining,
+    })),
+    refundedPiasters: refunded(refunds),
+    refunds: refunds.map((r) => ({
+      id: r.id,
+      chargeId: r.charge_id,
+      groupName: r.group_name,
+      month: r.month,
+      amountPiasters: r.amount_piasters,
+      refundedOn: r.refunded_on,
+      method: r.method,
+      reason: r.reason,
+      recordedByName: r.recorded_by_name,
+      createdAtUtc: r.created_at,
     })),
   };
 }
@@ -608,6 +653,9 @@ async function voidPayment(
   if (payment.voided_at !== null) {
     return Results.conflict('id', ErrorCodes.alreadyVoided);
   }
+  if (await ctx.db.get('SELECT 1 AS found FROM refunds WHERE payment_id = ?', [id])) {
+    return Results.conflict('id', ErrorCodes.hasRefunds);
+  }
   if (await isClosed(ctx.db, payment.paid_on)) {
     return Results.conflict('id', ErrorCodes.monthClosed);
   }
@@ -632,6 +680,117 @@ async function voidPayment(
     method: payment.method,
     reason,
   });
+  return Results.ok(await getPayment(ctx.db, id));
+}
+
+/**
+ * Gives back part (or all) of what a payment put on one of its charges (managers). The payment
+ * keeps its amount; the money goes out on the refund's own date, and the charge is unpaid by that
+ * much again unless what is left of it is written off as a discount.
+ */
+async function refundPayment(
+  ctx: RequestContext,
+  id: number,
+  body: unknown,
+): Promise<Result<unknown>> {
+  const payment = await ctx.db.get<{
+    receipt_number: number;
+    student_id: number;
+    paid_on: string;
+    voided_at: string | null;
+  }>('SELECT receipt_number, student_id, paid_on, voided_at FROM payments WHERE id = ?', [id]);
+  if (!payment) {
+    return Results.notFound();
+  }
+  if (payment.voided_at !== null) {
+    return Results.conflict('id', ErrorCodes.alreadyVoided);
+  }
+  const input = bodyOf(body);
+  const errors = new ValidationErrors();
+  const reason = requiredText(input['reason'], 200, 'reason', errors);
+  const method =
+    input['method'] === null || input['method'] === undefined ? 1 : intOr(input['method'], -1);
+  if (method < 1 || method > 5) {
+    errors.add('method', ErrorCodes.outOfRange);
+  }
+  const today = ctx.clock.today();
+  const refundedOn = dateOrNull(input['refundedOn']) ?? today;
+  if (refundedOn > today) {
+    errors.add('refundedOn', ErrorCodes.inFuture);
+  } else if (refundedOn < payment.paid_on) {
+    errors.add('refundedOn', ErrorCodes.beforePayment);
+  } else if (await isClosed(ctx.db, refundedOn)) {
+    errors.add('refundedOn', ErrorCodes.monthClosed);
+  }
+  const amount = intOr(input['amountPiasters']);
+  const charge = await ctx.db.get<{
+    id: number;
+    student_id: number;
+    group_id: number;
+    month: string;
+    left_piasters: number;
+  }>(
+    `SELECT c.id, c.student_id, c.group_id, c.month,
+       a.amount_piasters - COALESCE((SELECT SUM(r.amount_piasters) FROM refunds r
+         WHERE r.payment_id = a.payment_id AND r.charge_id = a.charge_id), 0) AS left_piasters
+     FROM payment_allocations a JOIN monthly_charges c ON c.id = a.charge_id
+     WHERE a.payment_id = ? AND a.charge_id = ?`,
+    [id, intOr(input['chargeId'])],
+  );
+  if (!charge) {
+    errors.add('chargeId', ErrorCodes.notFound);
+  } else if (amount <= 0) {
+    errors.add('amountPiasters', ErrorCodes.outOfRange);
+  } else if (amount > charge.left_piasters) {
+    errors.add('amountPiasters', ErrorCodes.exceedsPaid);
+  }
+  // The same rule as any discount: a closed month's charges keep theirs.
+  const discountRemainder = input['discountRemainder'] === true;
+  if (discountRemainder && charge && (await isClosed(ctx.db, charge.month))) {
+    errors.add('discountRemainder', ErrorCodes.monthClosed);
+  }
+  if (errors.any || !charge) {
+    return Results.invalidMany(errors);
+  }
+  const actor = ctx.actor;
+  const now = ctx.clock.now();
+  await ctx.db.run(
+    'UPDATE monthly_charges SET paid_piasters = paid_piasters - ?, updated_at = ? WHERE id = ?',
+    [amount, now, charge.id],
+  );
+  await ctx.db.run(
+    `INSERT INTO refunds (payment_id, charge_id, amount_piasters, refunded_on, method, reason,
+       recorded_by_user_id, recorded_by_name, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, charge.id, amount, refundedOn, method, reason, actor.userId, truncate(actor.name), now],
+  );
+  const month = charge.month.slice(0, 7);
+  await ctx.audit('payments.refunded', 'payment', payment.receipt_number, {
+    studentId: payment.student_id,
+    amountPiasters: amount,
+    refundedOn,
+    method,
+    month,
+    reason,
+  });
+  if (discountRemainder) {
+    await ctx.db.run(
+      `UPDATE monthly_charges SET discount_piasters = amount_piasters - paid_piasters,
+         discount_reason = COALESCE(discount_reason, ?), updated_at = ? WHERE id = ?`,
+      [reason, now, charge.id],
+    );
+    const set = (await ctx.db.get<{ discount_piasters: number; discount_reason: string | null }>(
+      'SELECT discount_piasters, discount_reason FROM monthly_charges WHERE id = ?',
+      [charge.id],
+    ))!;
+    await ctx.audit('charges.discount_set', 'charge', charge.id, {
+      studentId: charge.student_id,
+      groupId: charge.group_id,
+      month,
+      discountPiasters: set.discount_piasters,
+      reason: set.discount_reason,
+    });
+  }
   return Results.ok(await getPayment(ctx.db, id));
 }
 
@@ -732,13 +891,21 @@ export async function listPayments(
         args,
       )
     )?.n ?? 0;
+  // A refunded payment is never voided, so every refund of the matching payments counts.
+  const refunded =
+    (
+      await db.get<{ n: number | null }>(
+        `SELECT SUM(${refundedSql}) AS n ${from} WHERE ${clauses.join(' AND ')}`,
+        args,
+      )
+    )?.n ?? 0;
   if (!query.includeVoided) add('p.voided_at IS NULL');
   const where = clauses.join(' AND ');
   const total =
     (await db.get<{ n: number }>(`SELECT COUNT(*) AS n ${from} WHERE ${where}`, args))?.n ?? 0;
   const rows = await db.all<PaymentRow>(
     `SELECT p.id, p.receipt_number, p.student_id, s.full_name AS student_name, p.amount_piasters,
-       p.paid_on, p.method, p.recorded_by_name, p.voided_at
+       p.paid_on, p.method, p.recorded_by_name, p.voided_at, ${refundedSql} AS refunded
      ${from} WHERE ${where} ORDER BY p.receipt_number DESC LIMIT ? OFFSET ?`,
     [...args, pageSize, (page - 1) * pageSize],
   );
@@ -751,6 +918,7 @@ export async function listPayments(
     recorders: recorders
       .map((r) => ({ userId: r.user_id, name: r.name }))
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
+    refundedPiasters: refunded,
   };
 }
 
@@ -772,6 +940,7 @@ async function exportPayments(ctx: RequestContext, query: URLSearchParams): Prom
     'طريقة الدفع',
     'استلمها',
     'الحالة',
+    'المردود منها',
   );
   for (const p of list.items) {
     sheet.add(
@@ -782,6 +951,7 @@ async function exportPayments(ctx: RequestContext, query: URLSearchParams): Prom
       Csv.text(methodNames[p.method] ?? ''),
       Csv.text(p.recordedByName),
       Csv.text(p.isVoided ? 'ملغاة' : 'سارية'),
+      Csv.money(p.refundedPiasters),
     );
   }
   return csvDownload(ctx, 'payments', q, sheet);
@@ -1062,6 +1232,10 @@ export function billingRoutes(router: Router): void {
     '/api/payments/:id/void',
     { ...staff, permissions: [StaffRights.voidReceipts] },
     async (ctx, p, req) => fromResult(await voidPayment(ctx, idParam(p), req.body)),
+  );
+  // Managers only: money going out is not one of the employee permissions.
+  router.post('/api/payments/:id/refunds', manager, async (ctx, p, req) =>
+    fromResult(await refundPayment(ctx, idParam(p), req.body)),
   );
   router.get('/api/students/:id/balance', staff, async (ctx, p) =>
     fromResult(await balance(ctx, idParam(p))),

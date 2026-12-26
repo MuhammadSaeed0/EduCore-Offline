@@ -30,6 +30,12 @@ export const ErrorCodes = {
   exceedsRemaining: 'exceeds_remaining',
   belowPaid: 'below_paid',
   alreadyVoided: 'already_voided',
+  /** More than what is left of the payment on that charge. */
+  exceedsPaid: 'exceeds_paid',
+  /** A refund cannot be dated before the payment it gives back. */
+  beforePayment: 'before_payment',
+  /** Part of the payment was given back, so it cannot be voided. */
+  hasRefunds: 'has_refunds',
   belowScores: 'below_scores',
   busy: 'busy',
   notInPlan: 'not_in_plan',

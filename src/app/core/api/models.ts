@@ -316,16 +316,46 @@ export interface Allocation {
   groupName: string;
   month: string;
   amountPiasters: number;
+  /** Given back so far out of this amount. */
+  refundedPiasters: number;
+  /** What the charge still owes now. */
+  chargeRemainingPiasters: number;
+}
+
+/** Money given back out of a payment, for one of the months it paid. */
+export interface Refund {
+  id: number;
+  chargeId: number;
+  groupName: string;
+  month: string;
+  amountPiasters: number;
+  /** "yyyy-MM-dd" */
+  refundedOn: string;
+  method: PaymentMethod;
+  reason: string;
+  recordedByName: string;
+  createdAtUtc: string;
+}
+
+export interface RefundInput {
+  chargeId: number;
+  amountPiasters: number;
+  refundedOn: string;
+  reason: string;
+  method: PaymentMethod;
+  /** Write off whatever is then left of the charge, so nothing is owed for it. */
+  discountRemainder: boolean;
 }
 
 /** 1 cash, 2 Vodafone Cash or another mobile wallet, 3 InstaPay, 4 bank transfer, 5 other. */
 export type PaymentMethod = 1 | 2 | 3 | 4 | 5;
 
-/** Received by one method (payments not voided); every method is listed, unused ones as zero. */
+/** Received and given back by one method; every method is listed, unused ones as zero. */
 export interface MethodLine {
   method: PaymentMethod;
   payments: number;
   amountPiasters: number;
+  refundedPiasters: number;
 }
 
 export interface Payment {
@@ -347,6 +377,8 @@ export interface Payment {
   voidedByName: string | null;
   voidReason: string | null;
   allocations: Allocation[];
+  refundedPiasters: number;
+  refunds: Refund[];
 }
 
 export interface PaymentListItem {
@@ -359,6 +391,7 @@ export interface PaymentListItem {
   method: PaymentMethod;
   recordedByName: string;
   isVoided: boolean;
+  refundedPiasters: number;
 }
 
 export interface PaymentQuery {
@@ -387,6 +420,8 @@ export interface PaymentPage extends PagedResult<PaymentListItem> {
   amountPiasters: number;
   /** Who received payments in the period, whatever the other filters. */
   recorders: PaymentRecorder[];
+  /** Given back out of those payments, whenever it was given back. */
+  refundedPiasters: number;
 }
 
 export interface PaymentInput {
@@ -498,6 +533,20 @@ export interface DailyReceipt {
   isVoided: boolean;
 }
 
+/** Money given back that day, whenever it had been paid. */
+export interface DailyRefund {
+  id: number;
+  paymentId: number;
+  receiptNumber: number;
+  studentId: number;
+  studentName: string;
+  amountPiasters: number;
+  method: PaymentMethod;
+  reason: string;
+  recordedByName: string;
+  createdAtUtc: string;
+}
+
 /**
  * One day's cash by payment date, split by how it was paid so the cash in the drawer is clear. Expenses and teacher payouts are null unless the user is a
  * manager and the feature is on; the net subtracts only those shown.
@@ -507,12 +556,15 @@ export interface DailyCashReport {
   receivedPiasters: number;
   payments: number;
   voidedPayments: number;
+  /** Given back that day; everyone who opens the page sees it. */
+  refundedPiasters: number;
   expensesPiasters: number | null;
   payoutsPiasters: number | null;
   netPiasters: number;
   methods: MethodLine[];
   recorders: DailyRecorderLine[];
   receipts: DailyReceipt[];
+  refunds: DailyRefund[];
 }
 
 /** A student who may be the one being added: same name (spelling folded) or same own phone. */
@@ -558,6 +610,8 @@ export interface MonthlyReport {
   cashReceivedPiasters: number;
   payments: number;
   voidedPayments: number;
+  /** Given back in the month, whenever it had been paid. */
+  refundedPiasters: number;
   /** The month's received money by how it was paid. */
   methods: MethodLine[];
   groups: MonthlyGroupLine[];

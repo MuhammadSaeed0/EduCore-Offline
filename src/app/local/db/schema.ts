@@ -365,6 +365,24 @@ const steps: readonly string[] = [
     UNIQUE (reminder_id, student_id)
   );
   `,
+  // 4: money given back out of a payment. The payment keeps its amount; the charge is unpaid by it.
+  `
+  CREATE TABLE refunds (
+    id INTEGER PRIMARY KEY,
+    payment_id INTEGER NOT NULL REFERENCES payments (id),
+    charge_id INTEGER NOT NULL REFERENCES monthly_charges (id),
+    amount_piasters INTEGER NOT NULL CHECK (amount_piasters > 0),
+    refunded_on TEXT NOT NULL,
+    method INTEGER NOT NULL CHECK (method BETWEEN 1 AND 5),
+    reason TEXT NOT NULL,
+    recorded_by_user_id INTEGER NOT NULL REFERENCES users (id),
+    recorded_by_name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX ix_refunds_payment ON refunds (payment_id);
+  CREATE INDEX ix_refunds_charge ON refunds (charge_id);
+  CREATE INDEX ix_refunds_refunded_on ON refunds (refunded_on);
+  `,
 ];
 
 /** The schema version this build of the app writes. */

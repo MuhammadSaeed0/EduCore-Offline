@@ -224,7 +224,7 @@ async function voidExpense(
 
 /**
  * Money in and out in one month, by date: payments (not voided) dated in the month, minus
- * expenses and teacher payouts (not voided) dated in the month.
+ * refunds, expenses and teacher payouts (not voided) dated in the month.
  */
 async function profit(ctx: RequestContext, month: string): Promise<Result<unknown>> {
   if (month < earliestMonth) {
@@ -235,6 +235,9 @@ async function profit(ctx: RequestContext, month: string): Promise<Result<unknow
     (await ctx.db.get<{ n: number | null }>(sql, [month, next]))?.n ?? 0;
   const cash = await sum(
     'SELECT SUM(amount_piasters) AS n FROM payments WHERE paid_on >= ? AND paid_on < ? AND voided_at IS NULL',
+  );
+  const refunded = await sum(
+    'SELECT SUM(amount_piasters) AS n FROM refunds WHERE refunded_on >= ? AND refunded_on < ?',
   );
   const payouts = await sum(
     'SELECT SUM(amount_piasters) AS n FROM teacher_payouts WHERE paid_on >= ? AND paid_on < ? AND voided_at IS NULL',
@@ -252,9 +255,10 @@ async function profit(ctx: RequestContext, month: string): Promise<Result<unknow
   return Results.ok({
     month,
     cashReceivedPiasters: cash,
+    refundedPiasters: refunded,
     expensesPiasters: spent,
     teacherPayoutsPiasters: payouts,
-    netPiasters: cash - spent - payouts,
+    netPiasters: cash - refunded - spent - payouts,
     categories,
   });
 }

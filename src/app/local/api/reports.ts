@@ -24,16 +24,19 @@ interface MethodLine {
   method: number;
   payments: number;
   amountPiasters: number;
+  refundedPiasters: number;
 }
 
-/** Every method in order, with its count and amount (zero when unused). */
+/** Every method in order, with its count, amount and refunds (zero when unused). */
 function byMethod(
   rows: readonly { method: number; count: number; amount: number }[],
+  refunds: readonly { method: number; amount: number }[],
 ): MethodLine[] {
   return methods.map((method) => ({
     method,
     payments: rows.filter((r) => r.method === method).reduce((s, r) => s + r.count, 0),
     amountPiasters: rows.filter((r) => r.method === method).reduce((s, r) => s + r.amount, 0),
+    refundedPiasters: refunds.filter((r) => r.method === method).reduce((s, r) => s + r.amount, 0),
   }));
 }
 
@@ -95,17 +98,40 @@ async function daily(
         'SELECT SUM(amount_piasters) AS n FROM teacher_payouts WHERE paid_on = ? AND voided_at IS NULL',
       )
     : null;
+  const refunds = await ctx.db.all<{
+    id: number;
+    payment_id: number;
+    receipt_number: number;
+    student_id: number;
+    student_name: string;
+    amount: number;
+    method: number;
+    reason: string;
+    recorded_by_name: string;
+    created_at: string;
+  }>(
+    `SELECT r.id, r.payment_id, p.receipt_number, p.student_id, s.full_name AS student_name,
+            r.amount_piasters AS amount, r.method, r.reason, r.recorded_by_name, r.created_at
+     FROM refunds r
+     JOIN payments p ON p.id = r.payment_id
+     JOIN students s ON s.id = p.student_id
+     WHERE r.refunded_on = ? ORDER BY r.id`,
+    [date],
+  );
   const received = counted.reduce((s, p) => s + p.amount_piasters, 0);
+  const refunded = refunds.reduce((s, r) => s + r.amount, 0);
   return Results.ok({
     date,
     receivedPiasters: received,
     payments: counted.length,
     voidedPayments: payments.length - counted.length,
+    refundedPiasters: refunded,
     expensesPiasters: expenses,
     payoutsPiasters: payouts,
-    netPiasters: received - (expenses ?? 0) - (payouts ?? 0),
+    netPiasters: received - refunded - (expenses ?? 0) - (payouts ?? 0),
     methods: byMethod(
       counted.map((p) => ({ method: p.method, count: 1, amount: p.amount_piasters })),
+      refunds,
     ),
     recorders,
     receipts: payments.map((p) => ({
@@ -118,6 +144,18 @@ async function daily(
       recordedByName: p.recorded_by_name,
       createdAtUtc: p.created_at,
       isVoided: p.voided_at !== null,
+    })),
+    refunds: refunds.map((r) => ({
+      id: r.id,
+      paymentId: r.payment_id,
+      receiptNumber: r.receipt_number,
+      studentId: r.student_id,
+      studentName: r.student_name,
+      amountPiasters: r.amount,
+      method: r.method,
+      reason: r.reason,
+      recordedByName: r.recorded_by_name,
+      createdAtUtc: r.created_at,
     })),
   });
 }
@@ -294,7 +332,8 @@ async function exportOverdue(ctx: RequestContext, minAge: number): Promise<ApiRe
 
 /**
  * One month's figures. Charges, discounts, net, collected and remaining are about the month's
- * charges; cash received is the payments (not voided) dated in the month, whatever they paid for.
+ * charges; cash received is the payments (not voided) dated in the month, whatever they paid for,
+ * and refunded is what was given back in the month, whenever it had been paid.
  */
 async function monthly(ctx: RequestContext, month: string): Promise<Result<unknown>> {
   if (month < earliestMonth) {
@@ -358,6 +397,11 @@ async function monthly(ctx: RequestContext, month: string): Promise<Result<unkno
     [month, addMonths(month, 1)],
   );
   const counted = cash.filter((c) => c.voided === 0);
+  const refunds = await ctx.db.all<{ method: number; amount: number }>(
+    `SELECT method, SUM(amount_piasters) AS amount FROM refunds
+     WHERE refunded_on >= ? AND refunded_on < ? GROUP BY method`,
+    [month, addMonths(month, 1)],
+  );
   const total = (key: 'charges' | 'amountPiasters' | 'discountPiasters' | 'netPiasters') =>
     groups.reduce((s, g) => s + g[key], 0);
   return Results.ok({
@@ -371,7 +415,8 @@ async function monthly(ctx: RequestContext, month: string): Promise<Result<unkno
     cashReceivedPiasters: counted.reduce((s, c) => s + c.amount, 0),
     payments: counted.reduce((s, c) => s + c.count, 0),
     voidedPayments: cash.filter((c) => c.voided === 1).reduce((s, c) => s + c.count, 0),
-    methods: byMethod(counted),
+    refundedPiasters: refunds.reduce((s, r) => s + r.amount, 0),
+    methods: byMethod(counted, refunds),
     groups,
     teachers,
   });
