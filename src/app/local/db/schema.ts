@@ -383,6 +383,13 @@ const steps: readonly string[] = [
   CREATE INDEX ix_refunds_charge ON refunds (charge_id);
   CREATE INDEX ix_refunds_refunded_on ON refunds (refunded_on);
   `,
+  // 5: the siblings discount: the centre's rule (basis points or piasters), and students out of it.
+  `
+  ALTER TABLE centre ADD COLUMN sibling_discount_kind TEXT CHECK (sibling_discount_kind IN ('Percentage', 'Fixed'));
+  ALTER TABLE centre ADD COLUMN sibling_discount_value INTEGER CHECK (sibling_discount_value > 0);
+  ALTER TABLE centre ADD COLUMN sibling_discount_all INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE students ADD COLUMN sibling_discount_excluded INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** The schema version this build of the app writes. */

@@ -15,6 +15,7 @@ import { reminderRoutes } from './reminders';
 import { reportRoutes } from './reports';
 import { staffRoutes, teacherAccountRoutes } from './staff';
 import { Router } from './router';
+import { siblingDiscountRoutes } from './sibling-discount';
 import { studentImportRoutes } from './student-import';
 import { studentRoutes } from './students';
 import { teacherPortalRoutes } from './teacher-portal';
@@ -31,6 +32,7 @@ export function buildRouter(): Router {
   studentRoutes(router);
   groupRoutes(router);
   attendanceRoutes(router);
+  siblingDiscountRoutes(router);
   billingRoutes(router);
   reportRoutes(router);
   reminderRoutes(router);

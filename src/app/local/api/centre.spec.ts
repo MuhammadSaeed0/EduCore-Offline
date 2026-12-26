@@ -90,9 +90,16 @@ describe('local API: features, setup checklist and backups', () => {
   it('updates a database and restores a backup saved before the reminders list', async () => {
     const old = await backendHarness();
     await old.setUp('سنتر من نسخة سابقة');
-    await old.db.exec(
-      'DROP TABLE refunds; DROP TABLE guardian_reminder_students; DROP TABLE guardian_reminders; PRAGMA user_version = 2;',
-    );
+    await old.db.exec(`
+      ALTER TABLE centre DROP COLUMN sibling_discount_kind;
+      ALTER TABLE centre DROP COLUMN sibling_discount_value;
+      ALTER TABLE centre DROP COLUMN sibling_discount_all;
+      ALTER TABLE students DROP COLUMN sibling_discount_excluded;
+      DROP TABLE refunds;
+      DROP TABLE guardian_reminder_students;
+      DROP TABLE guardian_reminders;
+      PRAGMA user_version = 2;
+    `);
     const bytes = await old.db.exportBytes();
 
     // Opening the app updates it in place, and once.

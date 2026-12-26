@@ -22,6 +22,13 @@ import { StaffRights } from './permissions';
 import { phoneSearchDigits } from './phones';
 import { ErrorCodes, Result, Results, ValidationErrors, fromResult } from './result';
 import { Roles, Router, idParam } from './router';
+import {
+  discountedStudents,
+  siblingDiscountOf,
+  siblingNotice,
+  siblingReason,
+  siblingRule,
+} from './sibling-discount';
 
 /** Monthly charges, payments and closed months, as the server's ChargeService, PaymentService and BooksService. */
 
@@ -131,11 +138,15 @@ async function generate(ctx: RequestContext, month: string): Promise<Result<unkn
   );
   const missing = due.filter((d) => !existing.has(`${d.student_id}:${d.group_id}`));
   const now = ctx.clock.now();
+  const rule = await siblingRule(ctx);
+  const discounted = await discountedStudents(ctx, rule, month);
   for (const d of missing) {
+    const discount = discounted.has(d.student_id) ? siblingDiscountOf(rule, d.fee) : 0;
     await ctx.db.run(
-      `INSERT INTO monthly_charges (student_id, group_id, month, amount_piasters, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
-      [d.student_id, d.group_id, month, d.fee, now],
+      `INSERT INTO monthly_charges
+         (student_id, group_id, month, amount_piasters, discount_piasters, discount_reason, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [d.student_id, d.group_id, month, d.fee, discount, discount > 0 ? siblingReason : null, now],
     );
   }
   if (missing.length > 0) {
@@ -1037,6 +1048,7 @@ export async function balance(ctx: RequestContext, studentId: number): Promise<R
     siblings: family,
     moreSiblings: more,
     familyDuePiasters: due + family.reduce((sum, s) => sum + s.duePiasters, 0),
+    siblingDiscount: await siblingNotice(ctx, studentId),
   });
 }
 
