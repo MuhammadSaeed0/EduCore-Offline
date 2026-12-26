@@ -17,6 +17,7 @@ import { bodyOf, isDate, monthStart } from './input';
 import { statement } from './payroll';
 import { ErrorCodes, Result, Results, fromResult } from './result';
 import { Roles, RouteParams, Router, idParam } from './router';
+import { listChanges, readPeriod } from './session-changes';
 
 /**
  * Everything a teacher's own account reaches, as the server's TeacherPortalService: their groups,
@@ -242,6 +243,16 @@ export function teacherPortalRoutes(router: Router): void {
       status: 200,
       body: (await listGroups(ctx.db, { teacherId: me.teacherId })).map(groupView),
     })),
+  );
+  router.get(
+    '/api/teacher/session-changes',
+    teacher,
+    asTeacher(async (ctx, me, _p, req) => {
+      const period = readPeriod(req);
+      return 'status' in period
+        ? period
+        : { status: 200, body: await listChanges(ctx, { ...period, teacherId: me.teacherId }) };
+    }),
   );
   router.get(
     '/api/teacher/groups/:id',

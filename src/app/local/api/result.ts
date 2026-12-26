@@ -38,6 +38,14 @@ export const ErrorCodes = {
   hasRefunds: 'has_refunds',
   belowScores: 'below_scores',
   busy: 'busy',
+  /** The group's schedule has no session on that day. */
+  notScheduled: 'not_scheduled',
+  /** The group already has a session on that day. */
+  alreadyMeets: 'already_meets',
+  sessionCancelled: 'session_cancelled',
+  /** Students' attendance is recorded for that day. */
+  hasAttendance: 'has_attendance',
+  hasMakeUp: 'has_make_up',
   notInPlan: 'not_in_plan',
   overlaps: 'overlaps',
   invalidEmail: 'invalid_email',

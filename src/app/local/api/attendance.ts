@@ -18,6 +18,7 @@ import {
 import { StaffRights } from './permissions';
 import { ErrorCodes, Result, Results, ValidationErrors, fromResult } from './result';
 import { Roles, Router, idParam } from './router';
+import { SessionChangeView, changesOnDay } from './session-changes';
 
 /** Attendance sheets, cards and the absence report, as the server's attendance services. */
 
@@ -37,6 +38,8 @@ export interface SessionView {
   exists: boolean;
   notes: string | null;
   students: AttendanceRow[];
+  cancellation: SessionChangeView | null;
+  makeUp: SessionChangeView | null;
 }
 
 const maxListed = 200;
@@ -97,7 +100,14 @@ export async function getSession(
       studentPhone: s.phone,
       status: recorded.get(s.id) ?? null,
     })),
+    ...(await changesOnDay(ctx.db, groupId, date)),
   });
+}
+
+/** Whether the group does not meet that day: cancelled, and not moved to another time of the day. */
+async function isCancelled(ctx: RequestContext, groupId: number, date: string): Promise<boolean> {
+  const { cancellation, makeUp } = await changesOnDay(ctx.db, groupId, date);
+  return cancellation !== null && makeUp === null;
 }
 
 /** Creates or replaces the day's sheet: students left out lose their record. */
@@ -118,6 +128,8 @@ export async function saveSession(
   const errors = new ValidationErrors();
   if (date > ctx.clock.today()) {
     errors.add('date', ErrorCodes.inFuture);
+  } else if (await isCancelled(ctx, groupId, date)) {
+    errors.add('date', ErrorCodes.sessionCancelled);
   }
   const notes = optionalText(input['notes'], notesMaxLength, 'notes', errors);
   const records = (Array.isArray(input['records']) ? (input['records'] as unknown[]) : []).map(
@@ -257,6 +269,9 @@ async function scan(
       : 0;
   if (!session && group.is_active === 0) {
     return Results.invalid('groupId', ErrorCodes.archived);
+  }
+  if (await isCancelled(ctx, groupId, today)) {
+    return Results.invalid('groupId', ErrorCodes.sessionCancelled);
   }
   const read = readCardCode(code);
   const student = read

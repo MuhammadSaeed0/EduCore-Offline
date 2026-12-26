@@ -390,6 +390,27 @@ const steps: readonly string[] = [
   ALTER TABLE centre ADD COLUMN sibling_discount_all INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE students ADD COLUMN sibling_discount_excluded INTEGER NOT NULL DEFAULT 0;
   `,
+  // 6: one-off changes to a group's schedule: 1 a cancelled date, 2 a make-up session.
+  `
+  CREATE TABLE session_changes (
+    id INTEGER PRIMARY KEY,
+    group_id INTEGER NOT NULL REFERENCES study_groups (id),
+    date TEXT NOT NULL,
+    kind INTEGER NOT NULL CHECK (kind IN (1, 2)),
+    reason TEXT,
+    start_time TEXT,
+    end_time TEXT,
+    replaces_date TEXT,
+    created_by_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (group_id, date, kind),
+    CHECK (
+      (kind = 1 AND start_time IS NULL AND end_time IS NULL AND replaces_date IS NULL AND reason IS NOT NULL)
+      OR (kind = 2 AND start_time IS NOT NULL AND end_time IS NOT NULL AND end_time > start_time)
+    )
+  );
+  CREATE INDEX ix_session_changes_date ON session_changes (date);
+  `,
 ];
 
 /** The schema version this build of the app writes. */

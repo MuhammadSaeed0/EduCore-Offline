@@ -271,6 +271,8 @@ interface PayLine {
   collectedPiasters: number;
   sessions: number;
   duePiasters: number;
+  cancelledSessions: number;
+  makeUpSessions: number;
 }
 
 interface TeacherStatement {
@@ -305,6 +307,18 @@ export async function statement(ctx: RequestContext, month: string) {
         [month, next],
       )
     ).map((s) => [s.group_id, s.count]),
+  );
+  // Shown beside the sessions held: a cancelled one is not among them, a make-up is once attendance is saved.
+  const changes = new Map(
+    (
+      await ctx.db.all<{ group_id: number; cancelled: number; make_ups: number }>(
+        `SELECT c.group_id, SUM(c.kind = 1) AS cancelled,
+           SUM(c.kind = 2 AND EXISTS (SELECT 1 FROM group_sessions s
+             WHERE s.group_id = c.group_id AND s.date = c.date)) AS make_ups
+         FROM session_changes c WHERE c.date >= ? AND c.date < ? GROUP BY c.group_id`,
+        [month, next],
+      )
+    ).map((c) => [c.group_id, c]),
   );
   const allRules = await ruleRows(ctx.db, null);
   const groups = await ctx.db.all<GroupRef>(groupSelect);
@@ -346,6 +360,8 @@ export async function statement(ctx: RequestContext, month: string) {
         collectedPiasters: collected,
         sessions: held,
         duePiasters: due(rule, collected, held),
+        cancelledSessions: changes.get(g.id)?.cancelled ?? 0,
+        makeUpSessions: changes.get(g.id)?.make_ups ?? 0,
       },
     });
   }
