@@ -19,6 +19,7 @@ import { siblingDiscountRoutes } from './sibling-discount';
 import { studentImportRoutes } from './student-import';
 import { studentRoutes } from './students';
 import { teacherPortalRoutes } from './teacher-portal';
+import { trendRoutes } from './trend';
 
 /** Every route of the local API. */
 export function buildRouter(): Router {
@@ -35,6 +36,7 @@ export function buildRouter(): Router {
   siblingDiscountRoutes(router);
   billingRoutes(router);
   reportRoutes(router);
+  trendRoutes(router);
   reminderRoutes(router);
   examRoutes(router);
   expenseRoutes(router);
