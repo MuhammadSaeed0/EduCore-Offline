@@ -9,6 +9,7 @@ import { Feature } from './core/features';
 import { SetupPage } from './pages/setup/setup.page';
 import { ActivationPage } from './pages/activation/activation.page';
 import { LicenseService } from './core/license';
+import { UpdateNoticeComponent } from './shared/update-notice';
 
 /** How often, at most, a window coming back into view checks its code again. */
 const recheckMs = 60 * 60 * 1000;
@@ -23,7 +24,7 @@ const problemMessages: Record<DatabaseProblem, string> = {
 };
 
 @Component({
-  imports: [RouterOutlet, SetupPage, ActivationPage],
+  imports: [RouterOutlet, SetupPage, ActivationPage, UpdateNoticeComponent],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

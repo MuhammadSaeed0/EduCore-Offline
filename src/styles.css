@@ -1228,6 +1228,30 @@ app-alert-bell {
   margin: 4rem auto;
 }
 
+/* ---- Bars above every page: a new version ------------------------------- */
+
+app-update-notice {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: block;
+}
+
+.app-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
 /* ---- Content blocks --------------------------------------------------- */
 
 .card {
