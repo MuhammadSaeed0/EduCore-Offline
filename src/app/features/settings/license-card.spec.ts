@@ -17,7 +17,10 @@ describe('LicenseCardComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTestDevice(),
-        { provide: Clock, useValue: { today: () => today, now: () => Date.parse(`${today}T10:00:00Z`) } },
+        {
+          provide: Clock,
+          useValue: { today: () => today, now: () => Date.parse(`${today}T10:00:00Z`) },
+        },
       ],
     });
     await TestBed.inject(LicenseService).load();
@@ -37,7 +40,9 @@ describe('LicenseCardComponent', () => {
   it('shows who the copy is for, until when, and on which device', async () => {
     const fixture = await open(testExpiringCode);
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-license]')!.textContent!.trim()).toBe('نسخة مرخصة لـ سنتر الاختبار.');
+    expect(el.querySelector('[data-license]')!.textContent!.trim()).toBe(
+      'نسخة مرخصة لـ سنتر الاختبار.',
+    );
     expect(el.querySelector('[data-expires]')!.textContent!.trim()).toBe(
       'حتى 30/06/2027، يتبقى 10 أيام',
     );

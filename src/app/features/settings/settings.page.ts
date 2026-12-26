@@ -1,7 +1,10 @@
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, ParamMap, RouterLink } from '@angular/router';
+import { skip } from 'rxjs';
 import { CentreService } from '../../core/centre.service';
 import { Feature } from '../../core/features';
+import { AlertSettingsEditorComponent } from './alert-settings-editor';
 import { ReminderTemplateEditorComponent } from './reminder-template-editor';
 import { SiblingDiscountEditorComponent } from './sibling-discount-editor';
 import { BrandingEditorComponent } from '../../shared/branding-editor';
@@ -15,6 +18,7 @@ import { HasUnsavedChanges } from '../../shared/unsaved-changes';
   selector: 'app-settings-page',
   imports: [
     RouterLink,
+    AlertSettingsEditorComponent,
     BrandingEditorComponent,
     CatalogEditorComponent,
     DataExportComponent,
@@ -70,6 +74,9 @@ import { HasUnsavedChanges } from '../../shared/unsaved-changes';
         @case ('siblings') {
           <app-sibling-discount-editor />
         }
+        @case ('alerts') {
+          <app-alert-settings-editor />
+        }
         @case ('data') {
           <app-data-export />
         }
@@ -83,6 +90,7 @@ export class SettingsPage implements HasUnsavedChanges {
   private readonly branding = viewChild(BrandingEditorComponent);
   private readonly reminders = viewChild(ReminderTemplateEditorComponent);
   private readonly siblings = viewChild(SiblingDiscountEditorComponent);
+  private readonly alerts = viewChild(AlertSettingsEditorComponent);
 
   /** The WhatsApp reminder wording and the siblings discount belong to billing: hidden with it off. */
   protected readonly tabs = computed<{ id: SettingsTab; label: string }[]>(() => [
@@ -95,19 +103,35 @@ export class SettingsPage implements HasUnsavedChanges {
           { id: 'siblings' as const, label: 'خصم الإخوة' },
         ]
       : []),
+    { id: 'alerts', label: 'التنبيهات' },
     { id: 'data', label: 'البيانات والترخيص' },
   ]);
+  private readonly route = inject(ActivatedRoute);
   /** `?tab=catalog` opens that section, e.g. from the setup checklist; an unknown or hidden tab is ignored. */
   protected readonly current = signal<SettingsTab>(
-    this.tabs().find((t) => t.id === inject(ActivatedRoute).snapshot.queryParamMap.get('tab'))
-      ?.id ?? 'features',
+    this.tabNamed(this.route.snapshot.queryParamMap) ?? 'features',
   );
+
+  constructor() {
+    // A link to another section while this page is open.
+    this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed()).subscribe((params) => {
+      const tab = this.tabNamed(params);
+      if (tab) {
+        void this.open(tab);
+      }
+    });
+  }
+
+  private tabNamed(params: ParamMap): SettingsTab | undefined {
+    return this.tabs().find((t) => t.id === params.get('tab'))?.id;
+  }
 
   hasUnsavedChanges(): boolean {
     return (
       (this.branding()?.hasUnsavedChanges() ?? false) ||
       (this.reminders()?.hasUnsavedChanges() ?? false) ||
-      (this.siblings()?.hasUnsavedChanges() ?? false)
+      (this.siblings()?.hasUnsavedChanges() ?? false) ||
+      (this.alerts()?.hasUnsavedChanges() ?? false)
     );
   }
 
@@ -130,4 +154,5 @@ export class SettingsPage implements HasUnsavedChanges {
   }
 }
 
-type SettingsTab = 'features' | 'branding' | 'catalog' | 'reminders' | 'siblings' | 'data';
+type SettingsTab =
+  'features' | 'branding' | 'catalog' | 'reminders' | 'siblings' | 'alerts' | 'data';

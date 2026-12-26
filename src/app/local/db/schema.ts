@@ -425,6 +425,19 @@ const steps: readonly string[] = [
   );
   CREATE INDEX ix_waiting_entries_student ON waiting_entries (student_id);
   `,
+  // 8: the bell: when it speaks up (null for the usual), and what each person has dismissed.
+  `
+  ALTER TABLE centre ADD COLUMN alert_absences_in_a_row INTEGER CHECK (alert_absences_in_a_row BETWEEN 2 AND 10);
+  ALTER TABLE centre ADD COLUMN alert_due_after_day INTEGER CHECK (alert_due_after_day BETWEEN 1 AND 28);
+  CREATE TABLE alert_dismissals (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    members TEXT NOT NULL,
+    dismissed_at TEXT NOT NULL,
+    UNIQUE (user_id, kind)
+  );
+  `,
 ];
 
 /** The schema version this build of the app writes. */

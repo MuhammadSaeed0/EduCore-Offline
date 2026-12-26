@@ -132,12 +132,7 @@ async function read(code: string): Promise<License | null> {
       false,
       ['verify'],
     );
-    const ok = await crypto.subtle.verify(
-      { name: 'ECDSA', hash: 'SHA-256' },
-      key,
-      signature,
-      data,
-    );
+    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, signature, data);
     return ok ? toLicense(JSON.parse(new TextDecoder().decode(data))) : null;
   } catch {
     return null;

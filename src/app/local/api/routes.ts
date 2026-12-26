@@ -1,3 +1,4 @@
+import { alertRoutes } from './alerts';
 import { attendanceRoutes } from './attendance';
 import { auditRoutes } from './audit';
 import { authRoutes } from './auth';
@@ -48,6 +49,7 @@ export function buildRouter(): Router {
   staffRoutes(router);
   teacherAccountRoutes(router);
   teacherPortalRoutes(router);
+  alertRoutes(router);
   auditRoutes(router);
   backupRoutes(router);
   return router;

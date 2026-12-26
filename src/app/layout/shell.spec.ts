@@ -26,7 +26,11 @@ describe('ShellComponent', () => {
     useCentre();
   });
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    // The bell asks for its alerts; it has its own spec.
+    TestBed.inject(HttpTestingController).match('/api/alerts');
+    TestBed.inject(HttpTestingController).verify();
+  });
 
   async function navLabels(): Promise<string[]> {
     const harness = await RouterTestingHarness.create('/');
@@ -287,6 +291,16 @@ describe('ShellComponent', () => {
     await signInAs('Manager');
     const el = await render();
     expect(el.textContent).not.toContain('إعدادات المنصة');
+  });
+
+  it('has a bell for the centre’s staff only', async () => {
+    await signInAs('Employee');
+    expect((await render()).querySelector('app-alert-bell')).not.toBeNull();
+  });
+
+  it('has no bell for a teacher', async () => {
+    await signInAs('Teacher');
+    expect((await render()).querySelector('app-alert-bell')).toBeNull();
   });
 
   it('links every user to changing their password', async () => {

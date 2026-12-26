@@ -68,7 +68,9 @@ describe('LicenseService', () => {
       .replace(/\//g, '_')
       .replace(/=+$/, '');
     expect(await licenses.check(`${prefix}.${otherName}.${signature}`)).toEqual(invalid);
-    expect(await licenses.check(`${prefix}.${data}.${signature.slice(0, -4)}AAAA`)).toEqual(invalid);
+    expect(await licenses.check(`${prefix}.${data}.${signature.slice(0, -4)}AAAA`)).toEqual(
+      invalid,
+    );
     expect(await licenses.check('not a code')).toEqual(invalid);
     expect(await licenses.check('')).toEqual(invalid);
   });

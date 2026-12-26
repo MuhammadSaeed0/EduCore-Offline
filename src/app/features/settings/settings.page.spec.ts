@@ -2,13 +2,18 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { useCentre } from '../../testing/centre';
 import { SettingsPage } from './settings.page';
 
 describe('SettingsPage', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([{ path: '', component: SettingsPage }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     });
     useCentre();
   });
@@ -25,6 +30,7 @@ describe('SettingsPage', () => {
       'الصفوف والمواد',
       'رسالة واتساب',
       'خصم الإخوة',
+      'التنبيهات',
       'البيانات والترخيص',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
@@ -51,6 +57,10 @@ describe('SettingsPage', () => {
 
     tabs[5].click();
     await fixture.whenStable();
+    expect(el.querySelector('app-alert-settings-editor')).not.toBeNull();
+
+    tabs[6].click();
+    await fixture.whenStable();
     expect(el.querySelector('app-data-export')).not.toBeNull();
     TestBed.inject(HttpTestingController).match(() => true);
   });
@@ -66,6 +76,17 @@ describe('SettingsPage', () => {
     expect(labels).not.toContain('خصم الإخوة');
     TestBed.inject(HttpTestingController).match(() => true);
   });
+
+  it('follows a link to another section while it is open', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    harness.detectChanges();
+    const el = harness.routeNativeElement!;
+    expect(el.querySelector('#tab-features')!.getAttribute('aria-selected')).toBe('true');
+    await harness.navigateByUrl('/?tab=catalog');
+    expect(el.querySelector('#tab-catalog')!.getAttribute('aria-selected')).toBe('true');
+    TestBed.inject(HttpTestingController).match(() => true);
+  });
+
   it('opens the section named in the address, and ignores a hidden one', async () => {
     await TestBed.inject(Router).navigateByUrl('/?tab=catalog');
     let fixture = TestBed.createComponent(SettingsPage);

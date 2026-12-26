@@ -29,7 +29,9 @@ describe('LicenseReminderComponent', () => {
   });
 
   it('stays quiet while more than two weeks are left', async () => {
-    expect((await open('2027-06-30', '2027-06-15')).querySelector('[data-license-reminder]')).toBeNull();
+    expect(
+      (await open('2027-06-30', '2027-06-15')).querySelector('[data-license-reminder]'),
+    ).toBeNull();
   });
 
   it('asks for the next code in the last two weeks, with a link to enter it', async () => {
