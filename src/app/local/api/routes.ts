@@ -16,6 +16,7 @@ import { reportRoutes } from './reports';
 import { staffRoutes, teacherAccountRoutes } from './staff';
 import { Router } from './router';
 import { sessionChangeRoutes } from './session-changes';
+import { waitingListRoutes } from './waiting-list';
 import { siblingDiscountRoutes } from './sibling-discount';
 import { studentImportRoutes } from './student-import';
 import { studentRoutes } from './students';
@@ -35,6 +36,7 @@ export function buildRouter(): Router {
   groupRoutes(router);
   attendanceRoutes(router);
   sessionChangeRoutes(router);
+  waitingListRoutes(router);
   siblingDiscountRoutes(router);
   billingRoutes(router);
   reportRoutes(router);

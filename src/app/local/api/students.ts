@@ -503,6 +503,7 @@ async function setActive(
        WHERE student_id = ? AND left_on IS NULL`,
       [today, today, id],
     );
+    await ctx.db.run('DELETE FROM waiting_entries WHERE student_id = ?', [id]);
   }
   return Results.ok((await getStudent(ctx.db, id))!);
 }

@@ -19,6 +19,8 @@ export const ErrorCodes = {
   duplicate: 'duplicate',
   alreadyEnrolled: 'already_enrolled',
   alreadyEnded: 'already_ended',
+  groupFull: 'group_full',
+  hasSeats: 'has_seats',
   invalidTimes: 'invalid_times',
   tooMany: 'too_many',
   notReady: 'not_ready',

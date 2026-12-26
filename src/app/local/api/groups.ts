@@ -28,6 +28,8 @@ export interface GroupView {
   isActive: boolean;
   activeStudents: number;
   schedules: ScheduleView[];
+  capacity: number | null;
+  waiting: number;
 }
 
 export interface EnrollmentView {
@@ -43,6 +45,7 @@ export const GroupLimits = {
   name: 150,
   maxSchedules: 14,
   maxMonthlyFeePiasters: 10_000_000,
+  maxCapacity: 1000,
 };
 
 /** "16:30" or "16:30:00" as "16:30"; null when it is not a time of day. */
@@ -76,11 +79,14 @@ interface GroupRow {
   monthly_fee_piasters: number;
   is_active: number;
   active_students: number;
+  capacity: number | null;
+  waiting: number;
 }
 
 const groupSelect = `SELECT g.id, g.name, g.subject_id, s.name AS subject_name, g.grade_id,
     gr.name AS grade_name, g.teacher_id, t.full_name AS teacher_name, g.monthly_fee_piasters,
-    g.is_active,
+    g.is_active, g.capacity,
+    (SELECT COUNT(*) FROM waiting_entries w WHERE w.group_id = g.id) AS waiting,
     (SELECT COUNT(*) FROM enrollments e WHERE e.group_id = g.id AND e.left_on IS NULL) AS active_students
   FROM study_groups g
   JOIN subjects s ON s.id = g.subject_id
@@ -120,6 +126,8 @@ async function views(db: SqlExecutor, rows: GroupRow[]): Promise<GroupView[]> {
         startTime: timeView(s.start_time),
         endTime: timeView(s.end_time),
       })),
+    capacity: r.capacity,
+    waiting: r.waiting,
   }));
 }
 
@@ -195,6 +203,11 @@ async function save(
   if (fee < 0 || fee > GroupLimits.maxMonthlyFeePiasters) {
     errors.add('monthlyFee', ErrorCodes.outOfRange);
   }
+  const rawCapacity = input['capacity'] ?? null;
+  const capacity = rawCapacity === null ? null : intOr(rawCapacity);
+  if (capacity !== null && (capacity < 1 || capacity > GroupLimits.maxCapacity)) {
+    errors.add('capacity', ErrorCodes.outOfRange);
+  }
   const rawSchedules = Array.isArray(input['schedules']) ? (input['schedules'] as unknown[]) : [];
   if (rawSchedules.length > GroupLimits.maxSchedules) {
     errors.add('schedules', ErrorCodes.tooMany);
@@ -244,16 +257,25 @@ async function save(
   if (groupId === null) {
     groupId = (
       await ctx.db.run(
-        `INSERT INTO study_groups (number, name, subject_id, grade_id, teacher_id, monthly_fee_piasters, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [await nextNumber(ctx.db, 'study_groups'), name, subjectId, gradeId, teacherId, fee, now],
+        `INSERT INTO study_groups (number, name, subject_id, grade_id, teacher_id, monthly_fee_piasters, capacity, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          await nextNumber(ctx.db, 'study_groups'),
+          name,
+          subjectId,
+          gradeId,
+          teacherId,
+          fee,
+          capacity,
+          now,
+        ],
       )
     ).lastId;
   } else {
     await ctx.db.run(
       `UPDATE study_groups SET name = ?, subject_id = ?, grade_id = ?, teacher_id = ?,
-         monthly_fee_piasters = ?, updated_at = ? WHERE id = ?`,
-      [name, subjectId, gradeId, teacherId, fee, now, groupId],
+         monthly_fee_piasters = ?, capacity = ?, updated_at = ? WHERE id = ?`,
+      [name, subjectId, gradeId, teacherId, fee, capacity, now, groupId],
     );
     // The schedule is replaced as a whole.
     await ctx.db.run('DELETE FROM group_schedules WHERE group_id = ?', [groupId]);
@@ -273,6 +295,7 @@ async function save(
       subject: view.subjectName,
       grade: view.gradeName,
       monthlyFeePiasters: fee,
+      capacity,
     });
   }
   return Results.ok(view);
@@ -304,6 +327,17 @@ async function setActive(
 }
 
 // Enrollments.
+
+/** Every seat of the group is taken; a group without a limit is never full. */
+export async function isFull(db: SqlExecutor, groupId: number): Promise<boolean> {
+  const group = await db.get<{ is_full: number }>(
+    `SELECT capacity IS NOT NULL AND capacity <= (SELECT COUNT(*) FROM enrollments e
+       WHERE e.group_id = g.id AND e.left_on IS NULL) AS is_full
+     FROM study_groups g WHERE g.id = ?`,
+    [groupId],
+  );
+  return group?.is_full === 1;
+}
 
 async function listEnrollments(
   db: SqlExecutor,
@@ -376,6 +410,9 @@ export async function enroll(
   ) {
     return Results.conflict('studentId', ErrorCodes.alreadyEnrolled);
   }
+  if (await isFull(ctx.db, groupId)) {
+    return Results.conflict('groupId', ErrorCodes.groupFull);
+  }
   const day = enrolledOn ?? ctx.clock.today();
   const id = (
     await ctx.db.run(
@@ -383,10 +420,18 @@ export async function enroll(
       [studentId, groupId, day, ctx.clock.now()],
     )
   ).lastId;
+  const waited = await ctx.db.get<{ id: number }>(
+    'SELECT id FROM waiting_entries WHERE group_id = ? AND student_id = ?',
+    [groupId, studentId],
+  );
+  if (waited) {
+    await ctx.db.run('DELETE FROM waiting_entries WHERE id = ?', [waited.id]);
+  }
   await ctx.audit('students.enrolled', 'enrollment', id, {
     studentName: student.full_name,
     group: group.name,
     enrolledOn: day,
+    ...(waited ? { fromWaitingList: true } : {}),
   });
   return Results.ok({
     id,

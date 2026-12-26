@@ -95,6 +95,8 @@ describe('local API: features, setup checklist and backups', () => {
       ALTER TABLE centre DROP COLUMN sibling_discount_value;
       ALTER TABLE centre DROP COLUMN sibling_discount_all;
       ALTER TABLE students DROP COLUMN sibling_discount_excluded;
+      DROP TABLE waiting_entries;
+      ALTER TABLE study_groups DROP COLUMN capacity;
       DROP TABLE session_changes;
       DROP TABLE refunds;
       DROP TABLE guardian_reminder_students;

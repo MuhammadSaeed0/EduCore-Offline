@@ -411,6 +411,20 @@ const steps: readonly string[] = [
   );
   CREATE INDEX ix_session_changes_date ON session_changes (date);
   `,
+  // 7: the seats of a group, and who waits for one (in the order of id).
+  `
+  ALTER TABLE study_groups ADD COLUMN capacity INTEGER CHECK (capacity BETWEEN 1 AND 1000);
+  CREATE TABLE waiting_entries (
+    id INTEGER PRIMARY KEY,
+    group_id INTEGER NOT NULL REFERENCES study_groups (id),
+    student_id INTEGER NOT NULL REFERENCES students (id),
+    note TEXT,
+    created_by_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (group_id, student_id)
+  );
+  CREATE INDEX ix_waiting_entries_student ON waiting_entries (student_id);
+  `,
 ];
 
 /** The schema version this build of the app writes. */
