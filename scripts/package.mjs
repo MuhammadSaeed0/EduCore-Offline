@@ -8,8 +8,8 @@
 //     launcher/server.ps1                serves app/ on this computer and opens its window
 //   release/EduCore-Offline-<date>.zip   the same folder, zipped, ready to send
 //
-// The copy holds the app's files only, never anyone's data: each computer keeps its data in the
-// browser profile the launcher opens, so every customer starts with an empty centre.
+// The package holds the app's files only, never anyone's data: each computer keeps its data and the
+// copies of it in %LOCALAPPDATA%, so every customer starts with an empty centre.
 //
 //   npm run package             builds the app, then runs this
 //   node scripts/package.mjs    this alone, from the existing build

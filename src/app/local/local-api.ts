@@ -12,6 +12,8 @@ import { browserSessionStore, deviceClock } from './api/context';
 import { ApiResponse, problem } from './api/http';
 import { buildRouter } from './api/routes';
 import { migrate } from './db/schema';
+import type { Database } from './db/sql';
+import { patiently } from './db/patiently';
 import { WorkerDatabase } from './db/worker-database';
 
 /** Why the database could not open on this device. */
@@ -24,6 +26,11 @@ export type DatabaseFailure = 'unsupported' | 'busy' | 'newer_schema' | 'failed'
 @Injectable({ providedIn: 'root' })
 export class LocalApi {
   private backend: Promise<LocalBackend> | null = null;
+
+  /** The open database; null until it opens. */
+  database: Database | null = null;
+  /** Counts the requests that may have changed the data, for the copy on the computer. */
+  readonly changes = signal(0);
 
   /** Set when the database could not open; the app explains it instead of its pages. */
   readonly failure = signal<DatabaseFailure | null>(null);
@@ -47,7 +54,11 @@ export class LocalApi {
         code: `database_${failure}`,
       });
     }
-    return backend.handle(request);
+    const response = await backend.handle(request);
+    if (request.method !== 'GET' && response.status < 400) {
+      this.changes.update((n) => n + 1);
+    }
+    return response;
   }
 
   private async start(): Promise<LocalBackend> {
@@ -67,19 +78,29 @@ export class LocalApi {
     }
     // Ask the browser to keep the data even when the disk is nearly full.
     void navigator.storage?.persist?.().catch(() => false);
+    this.database = db;
     return new LocalBackend(db, buildRouter(), deviceClock, browserSessionStore());
   }
 }
 
 /**
  * Takes the app's lock for as long as this window stays open, so a second window says the app is
- * already open instead of failing on the database file.
+ * already open instead of failing on the database file. Waits a little first: the window or page
+ * before this one may be just closing.
  */
 function holdDatabaseLock(): Promise<void> {
   const locks = (navigator as Navigator & { locks?: LockManager }).locks;
   if (!locks) {
     return Promise.resolve();
   }
+  return patiently(
+    () => takeDatabaseLock(locks),
+    () => true,
+    { tries: 12, waitMs: 250 },
+  );
+}
+
+function takeDatabaseLock(locks: LockManager): Promise<void> {
   return new Promise((resolve, reject) => {
     void locks.request('educore-database', { ifAvailable: true }, (lock) => {
       if (!lock) {

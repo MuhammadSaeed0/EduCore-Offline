@@ -4,10 +4,13 @@
   Serves the app's files to this computer only, at http://localhost:<port>/, and opens them in a
   window of their own, in a browser profile of their own (Google Chrome, or Microsoft Edge).
 
-  The centre's data lives in that browser profile (the browser's private storage for this
-  address), never in the app's files: copying or sending the app's folder carries no data, and
-  every computer starts with an empty centre. Keep the port and the profile the same from one run
-  to the next, or the data would seem lost (it stays under the old address or profile).
+  The app works on a database in that browser profile (the browser's private storage for this
+  address), and after every change it saves a copy of it here, as an ordinary SQLite file in the
+  folder next to the profile ("App-Data" beside "App"): clearing the browser's data leaves the copy,
+  and the app offers to bring it back. Neither is ever in the app's files: copying or sending the
+  app's folder carries no data, and every computer starts with an empty centre. Keep the port and
+  the profile the same from one run to the next, or the data would seem lost (it stays under the old
+  address or profile).
 
   Stops by itself a few seconds after the app's window is closed. Opening it again while it runs
   brings the open window to the front.
@@ -45,6 +48,8 @@ $url = 'http://localhost:{0}/' -f $Port
 $dataFolder = Split-Path -Parent $BrowserProfile
 $logFile = Join-Path $dataFolder ('launcher-{0}.log' -f $Port)
 $pinFile = Join-Path $BrowserProfile 'educore-browser.txt'
+# The copies of the data. Beside the profile, not in it, so clearing or deleting the profile leaves them.
+$copyFolder = $BrowserProfile + '-Data'
 
 # Keeps a path in one left-to-right piece inside an Arabic message.
 function Format-Path([string]$Path) { [string][char]0x202A + $Path + [char]0x202C }
@@ -334,6 +339,9 @@ function Get-RuleHeaders([string]$RequestPath, [string]$ServedPath) {
   return $merged
 }
 
+# The names a copy may have: the latest, one per earlier day, and those set aside (never removed).
+$copyNames = '^educore(-old)?(-\d{4}-\d{2}-\d{2}(-\d{6})?)?\.sqlite3$'
+
 $mimeTypes = @{
   '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'
   '.mjs' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'
@@ -367,6 +375,95 @@ function Write-Reply($Response, [int]$Status, [string]$Type, [byte[]]$Body, $Hea
   if (-not $HeadOnly -and $Body.Length -gt 0) { $Response.OutputStream.Write($Body, 0, $Body.Length) }
 }
 
+# The copies of the data (src/app/local/copy/ in the app): /__educore/copy lists them, and
+# /__educore/copy/<name> reads (GET), saves (PUT) or removes (DELETE) one.
+function Send-CopyReply($Request, $Response, [string]$Path) {
+  $noStore = @{ 'Cache-Control' = 'no-store' }
+  $utf8 = [Text.Encoding]::UTF8
+  # Any website open on this computer can send requests to this address. Only the app's own page can
+  # add this header: for another site the browser asks leave first (OPTIONS), and gets none.
+  $origin = $Request.Headers['Origin']
+  if ($Request.Headers['X-EduCore-Copy'] -ne '1' -or ($origin -and $origin -ne $url.TrimEnd('/'))) {
+    Write-Reply $Response 403 'text/plain; charset=utf-8' ($utf8.GetBytes('Forbidden')) $noStore $false
+    return
+  }
+  if ($Path -eq '/__educore/copy') {
+    $items = @()
+    if ($Request.HttpMethod -eq 'GET' -and [IO.Directory]::Exists($copyFolder)) {
+      $items = @(foreach ($found in (New-Object IO.DirectoryInfo $copyFolder).GetFiles('educore*.sqlite3')) {
+          if ($found.Name -cmatch $copyNames -and $found.Length -gt 0) {
+            '{{"name":"{0}","size":{1},"modified":"{2}"}}' -f $found.Name, $found.Length,
+              $found.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture)
+          }
+        })
+    }
+    Write-Reply $Response 200 'application/json; charset=utf-8' ($utf8.GetBytes('[' + ($items -join ',') + ']')) $noStore $false
+    return
+  }
+  $name = $Path.Substring('/__educore/copy/'.Length)
+  if ($name -cnotmatch $copyNames) {
+    Write-Reply $Response 400 'text/plain; charset=utf-8' ($utf8.GetBytes('Bad name')) $noStore $false
+    return
+  }
+  $file = Join-Path $copyFolder $name
+  switch ($Request.HttpMethod) {
+    'GET' {
+      if ([IO.File]::Exists($file)) {
+        Write-Reply $Response 200 'application/octet-stream' ([IO.File]::ReadAllBytes($file)) $noStore $false
+      } else {
+        Write-Reply $Response 404 'text/plain; charset=utf-8' ($utf8.GetBytes('Not found')) $noStore $false
+      }
+    }
+    'PUT' {
+      Save-Copy $file $Request
+      Write-Reply $Response 200 'application/json; charset=utf-8' ($utf8.GetBytes('{}')) $noStore $false
+    }
+    'DELETE' {
+      # Only the copies of earlier days are ever removed.
+      if ($name -cnotmatch '^educore-\d') {
+        Write-Reply $Response 403 'text/plain; charset=utf-8' ($utf8.GetBytes('Forbidden')) $noStore $false
+        return
+      }
+      [IO.File]::Delete($file)
+      Write-Reply $Response 200 'application/json; charset=utf-8' ($utf8.GetBytes('{}')) $noStore $false
+    }
+    default {
+      Write-Reply $Response 405 'text/plain; charset=utf-8' ($utf8.GetBytes('Method not allowed')) $noStore $false
+    }
+  }
+}
+
+# Writes the whole file beside the old one, makes sure it reached the disk, and only then puts it in
+# the old one's place: a power cut leaves the old copy or the new one, never half a file.
+function Save-Copy([string]$File, $Request) {
+  [void][IO.Directory]::CreateDirectory($copyFolder)
+  $part = $File + '.part'
+  $stream = New-Object IO.FileStream($part, [IO.FileMode]::Create, [IO.FileAccess]::Write)
+  try {
+    $Request.InputStream.CopyTo($stream)
+    $stream.Flush($true)
+    $size = $stream.Length
+  } finally { $stream.Dispose() }
+  if ($size -lt 1 -or ($Request.ContentLength64 -ge 0 -and $size -ne $Request.ContentLength64)) {
+    [IO.File]::Delete($part)
+    throw 'the copy did not arrive whole'
+  }
+  # An antivirus or a sync program may hold the file for a moment.
+  for ($attempt = 1; ; $attempt++) {
+    try {
+      if ([IO.File]::Exists($File)) {
+        [IO.File]::Replace($part, $File, [NullString]::Value)
+      } else {
+        [IO.File]::Move($part, $File)
+      }
+      return
+    } catch {
+      if ($attempt -ge 5) { throw }
+      Start-Sleep -Milliseconds 200
+    }
+  }
+}
+
 function Send-Reply($Context) {
   $request = $Context.Request
   $response = $Context.Response
@@ -377,18 +474,23 @@ function Send-Reply($Context) {
       Write-Reply $response 403 'text/plain; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes('Forbidden')) @{} $headOnly
       return
     }
+    if ($path -eq '/__educore/copy' -or $path.StartsWith('/__educore/copy/', [StringComparison]::Ordinal)) {
+      Send-CopyReply $request $response $path
+      return
+    }
     if ($request.HttpMethod -ne 'GET' -and -not $headOnly) {
       Write-Reply $response 405 'text/plain; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes('Method not allowed')) @{ Allow = 'GET, HEAD' } $false
       return
     }
     if ($path -eq '/__educore') {
       if ($request.QueryString['open']) { $script:graceUntil = $clock.Elapsed + [TimeSpan]::FromSeconds(30) }
-      $marker = '{"app":"educore-offline"}'
+      # "copy" tells the app that this launcher keeps copies of its data (older ones do not).
+      $marker = '{"app":"educore-offline","copy":1}'
       # The browser this run watches, for a second start to show. The marker itself must always
       # go out, or that start would take the port for taken by some other program.
       try {
         if ($script:tracked -and -not $script:tracked.HasExited) {
-          $marker = '{"app":"educore-offline","browser":' + $script:tracked.Id + '}'
+          $marker = '{"app":"educore-offline","copy":1,"browser":' + $script:tracked.Id + '}'
         }
       } catch { }
       Write-Reply $response 200 'application/json; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes($marker)) @{ 'Cache-Control' = 'no-store' } $headOnly

@@ -1,5 +1,6 @@
 @let result = lookup();
 <app-update-notice />
+<app-copy-notice />
 @if (licensed() === false) {
   <app-activation-page (activated)="activated()" />
 } @else if (result === null) {

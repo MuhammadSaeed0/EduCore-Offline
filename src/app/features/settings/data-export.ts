@@ -5,6 +5,7 @@ import { LocalBackupStatus, LocalDataApi } from '../../core/api/local-data.api';
 import { PageReload } from '../../core/page-reload';
 import { failureText } from '../../shared/errors';
 import { formatDateTime } from '../../shared/format';
+import { DiskCopyCardComponent } from './disk-copy-card';
 import { LicenseCardComponent } from './license-card';
 
 const restoreMessages: Record<string, string> = {
@@ -21,8 +22,10 @@ const restoreMessages: Record<string, string> = {
  */
 @Component({
   selector: 'app-data-export',
-  imports: [LicenseCardComponent],
+  imports: [DiskCopyCardComponent, LicenseCardComponent],
   template: `
+    <app-disk-copy-card />
+
     <section class="card" aria-labelledby="export-title">
       <h2 id="export-title">النسخة الاحتياطية</h2>
       <p class="muted">

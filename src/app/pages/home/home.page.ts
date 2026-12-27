@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { SetupChecklistComponent } from './setup-checklist';
 import { TrendChartComponent } from './trend-chart';
 import { BackupReminderComponent } from './backup-reminder';
+import { CopyReminderComponent } from './copy-reminder';
 import { LicenseReminderComponent } from './license-reminder';
 import { CentreService } from '../../core/centre.service';
 import { Feature } from '../../core/features';
@@ -33,6 +34,7 @@ import { formatLongDate, formatMoney, formatMonth, formatTime } from '../../shar
   selector: 'app-home-page',
   imports: [
     BackupReminderComponent,
+    CopyReminderComponent,
     CardLabelsDirective,
     RouterLink,
     IconComponent,
@@ -56,6 +58,7 @@ import { formatLongDate, formatMoney, formatMonth, formatTime } from '../../shar
 
     @if (manager()) {
       <app-license-reminder />
+      <app-copy-reminder />
       <app-backup-reminder />
       <app-setup-checklist />
     }

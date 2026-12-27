@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { LocalDataApi } from '../../core/api/local-data.api';
 import { AuthService } from '../../core/auth.service';
 import { PageReload } from '../../core/page-reload';
+import { CopyRestoreComponent } from './copy-restore';
 
 const accountMessages: Record<string, string> = {
   invalid_full_name: 'اكتب اسمك.',
@@ -27,10 +28,11 @@ type Errors = Record<string, string[]>;
  */
 @Component({
   selector: 'app-setup-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, CopyRestoreComponent],
   template: `
     <div class="login-page plain">
       <div class="setup-stack">
+        <app-copy-restore />
         <form class="card login setup" [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <h1>أهلًا بك في البرنامج</h1>
           <p class="muted">تُحفظ كل البيانات على هذا الجهاز فقط. ابدأ باسم السنتر وحساب المدير.</p>

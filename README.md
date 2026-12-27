@@ -2,7 +2,9 @@
 
 A tuition-centre manager that runs entirely in the browser of one device: students, groups,
 attendance, payments and reports, stored in SQLite in the browser (OPFS). No server, no internet
-needed after the first visit; the app installs itself and works offline. Backups are files the
+needed after the first visit; the app installs itself and works offline. After every change the app
+also saves the whole database to a file on the computer, outside the browser, so clearing the
+browser does not lose the data (see [Copies on the computer](#copies-on-the-computer)). Backups are files the
 manager downloads and can restore on another device.
 
 ## Develop
@@ -33,6 +35,23 @@ customers' copy uses http://localhost:41731/ and `%LOCALAPPDATA%\EduCore Offline
 launcher stops a few seconds after its window is closed, and opening it again while it runs brings
 the open window to the front. Keep `launcher/server.ps1` UTF-8 with a byte order mark, and the
 `.cmd` files ASCII with Windows line ends (`.gitattributes` keeps the line ends).
+
+## Copies on the computer
+
+The working database is in the browser (OPFS). `src/app/local/copy/` keeps a copy of it in an
+ordinary SQLite file: `educore.sqlite3`, one `educore-<date>.sqlite3` for each of the last 14 days
+of work, and `educore-old-<date>-<time>.sqlite3` for data that was set aside (before a restore or a
+fresh start), which is never removed.
+
+- **Windows copy:** the launcher saves the files in `%LOCALAPPDATA%\EduCore Offline\App-Data`, next
+  to the browser profile, with nothing for the customer to do.
+- **Website:** the manager chooses a folder once (Settings, data and licence tab; Chrome or Edge on a
+  computer). The files go in `EduCore-Data` inside it. The browser may ask for leave again after a
+  restart; until it is given, a bar above every page says that saving has stopped.
+
+A device with no centre never writes, so an emptied browser cannot empty the copy; its first page
+offers to bring the copy back. Clearing the browser also changes the device's number, so the
+customer needs a new activation code first. The files are not encrypted (nor are backups).
 
 ## Publish
 

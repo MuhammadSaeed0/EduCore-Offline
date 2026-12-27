@@ -9,6 +9,8 @@ import { Feature } from './core/features';
 import { SetupPage } from './pages/setup/setup.page';
 import { ActivationPage } from './pages/activation/activation.page';
 import { LicenseService } from './core/license';
+import { DiskCopyService } from './local/copy/disk-copy.service';
+import { CopyNoticeComponent } from './shared/copy-notice';
 import { UpdateNoticeComponent } from './shared/update-notice';
 
 /** How often, at most, a window coming back into view checks its code again. */
@@ -24,7 +26,7 @@ const problemMessages: Record<DatabaseProblem, string> = {
 };
 
 @Component({
-  imports: [RouterOutlet, SetupPage, ActivationPage, UpdateNoticeComponent],
+  imports: [RouterOutlet, SetupPage, ActivationPage, UpdateNoticeComponent, CopyNoticeComponent],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -34,6 +36,7 @@ export class App implements OnInit {
   private readonly title = inject(Title);
   private readonly router = inject(Router);
   private readonly licenses = inject(LicenseService);
+  private readonly copies = inject(DiskCopyService);
   private readonly doc = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private lastCheck = 0;
@@ -63,6 +66,8 @@ export class App implements OnInit {
   }
 
   ngOnInit(): void {
+    // Before the activation too: an emptied browser says there that the data is still here.
+    void this.copies.start();
     // Nothing opens, not even the data on this device, before the copy is activated.
     this.lastCheck = Date.now();
     void this.licenses.load().then((license) => {
@@ -115,6 +120,7 @@ export class App implements OnInit {
     this.lookup.set(result);
     if (result.kind === 'ok') {
       this.title.setTitle(result.centre.name);
+      this.copies.schedule();
     }
   }
 }

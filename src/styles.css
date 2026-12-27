@@ -1230,7 +1230,8 @@ app-alert-bell {
 
 /* ---- Bars above every page: a new version ------------------------------- */
 
-app-update-notice {
+app-update-notice,
+app-copy-notice {
   position: sticky;
   top: 0;
   z-index: 5;

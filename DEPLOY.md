@@ -7,7 +7,8 @@ uses a free Cloudflare plan; do not buy anything or turn on a paid plan.
 
 - A static web app (Angular, built to plain files). It has **no server and no database on the
   internet**: each customer's data is stored in their own browser (SQLite in the browser's private
-  storage, OPFS). Cloudflare only serves the files.
+  storage, OPFS), with a copy in a folder they choose on their computer. Cloudflare only serves the
+  files.
 - Once opened, the app installs itself as a desktop/phone app and keeps working with no internet.
 - Each copy must be activated with a code the seller issues (`Activation-Codes.cmd`,
   `scripts/license.mjs`, or the page "النسخة الأوفلاين" on the online platform's admin site). The code names the customer, can be tied to the device number shown on
@@ -19,13 +20,13 @@ uses a free Cloudflare plan; do not buy anything or turn on a paid plan.
 In the Cloudflare dashboard: **Workers & Pages** → **Create** → **Pages** → **Connect to Git**,
 then choose this repository and the `main` branch.
 
-| Setting | Value |
-| --- | --- |
-| Framework preset | None |
-| Build command | `npm ci && npx ng build` |
+| Setting                | Value                          |
+| ---------------------- | ------------------------------ |
+| Framework preset       | None                           |
+| Build command          | `npm ci && npx ng build`       |
 | Build output directory | `dist/EduCore-Offline/browser` |
-| Root directory | (leave empty) |
-| Environment variable | `NODE_VERSION` = `24` |
+| Root directory         | (leave empty)                  |
+| Environment variable   | `NODE_VERSION` = `24`          |
 
 Notes:
 

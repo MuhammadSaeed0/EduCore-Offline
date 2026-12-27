@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, inject, output, signal } from '@angular/core';
 import { License, LicenseProblem, LicenseService } from '../../core/license';
+import { DiskCopyService } from '../../local/copy/disk-copy.service';
 import { DeviceNumberComponent } from '../../shared/device-number';
 import { licenseProblemText } from '../../shared/license-text';
 
@@ -25,6 +26,12 @@ interface InstallPrompt extends Event {
         @if (savedProblem(); as problem) {
           <p class="status error" role="alert" data-license-problem [attr.data-kind]="problem.kind">
             {{ text(problem) }}
+          </p>
+        }
+        @if (copies.copies().length > 0) {
+          <p class="status success" role="status" data-copy-safe>
+            بيانات السنتر محفوظة على هذا الكمبيوتر، ويمكنك استرجاعها بعد التفعيل. إذا مُسحت بيانات
+            المتصفح يتغير رقم الجهاز، فاطلب من البائع كودًا جديدًا للرقم الظاهر هنا.
           </p>
         }
         <p class="muted">
@@ -61,6 +68,7 @@ interface InstallPrompt extends Event {
 })
 export class ActivationPage implements OnInit, OnDestroy {
   private readonly licenses = inject(LicenseService);
+  protected readonly copies = inject(DiskCopyService);
 
   readonly activated = output<License>();
 

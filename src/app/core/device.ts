@@ -8,6 +8,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
  *
  * The number is lost with the browser's data for the app ("clear site data", a new computer, a
  * new browser profile): that device gets a new number and needs a new code.
+ * The data itself has a copy outside the browser (src/app/local/copy), which this does not touch.
  */
 
 /** Where the key pair is kept: IndexedDB in the app, memory in tests (jsdom has no IndexedDB). */

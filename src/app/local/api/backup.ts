@@ -1,5 +1,6 @@
 import { migrate, schemaVersion } from '../db/schema';
 import { SqlError, type Database } from '../db/sql';
+import { renumber } from '../copy/disk-copy';
 import type { RequestContext } from './context';
 import { ApiResponse, file, noContent, ok, problem, validationProblem } from './http';
 import { Roles, Router } from './router';
@@ -110,6 +111,8 @@ async function restore(ctx: RequestContext, body: unknown): Promise<ApiResponse>
     throw error;
   }
   await migrate(db);
+  // Other data from now on: the copy on the computer from before the restore is set aside.
+  await renumber(db);
   ctx.session.write(null);
   return noContent();
 }
