@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Remembered } from './device';
 import { Clock } from '../shared/clock';
 import {
   provideTestDevice,
@@ -18,10 +19,13 @@ describe('LicenseService', () => {
   let now: number;
 
   /** The service on a device with this number (null: the browser cannot keep one). */
-  function on(device: string | null = testDeviceId): LicenseService {
+  function on(
+    device: string | null = testDeviceId,
+    computer: { remembered: Remembered | null } = { remembered: null },
+  ): LicenseService {
     TestBed.configureTestingModule({
       providers: [
-        provideTestDevice(device),
+        provideTestDevice(device, computer),
         { provide: Clock, useValue: { today: () => today, now: () => now } },
       ],
     });
@@ -217,5 +221,66 @@ describe('LicenseService', () => {
     const licenses = on();
     expect(await licenses.load()).toBeNull();
     expect(licenses.problem()).toBeNull();
+  });
+
+  describe('on a computer that remembers', () => {
+    /** The app opened again with nothing left in the browser, which made another number. */
+    function cleared(computer: { remembered: Remembered | null }) {
+      localStorage.clear();
+      TestBed.resetTestingModule();
+      return on(otherDevice, computer);
+    }
+
+    it('needs no new code after the browser is cleared', async () => {
+      const computer = { remembered: null };
+      await on(testDeviceId, computer).activate(testDeviceCode);
+
+      const licenses = cleared(computer);
+      expect((await licenses.load())?.device).toBe(testDeviceId);
+      expect(licenses.current()?.device).toBe(testDeviceId);
+      expect(licenses.problem()).toBeNull();
+      expect(localStorage.getItem(licenseStorageKey)).toBe(testDeviceCode);
+    });
+
+    it('learns the code of a copy activated before computers remembered', async () => {
+      const computer: { remembered: Remembered | null } = { remembered: null };
+      localStorage.setItem(licenseStorageKey, testDeviceCode);
+      await on(testDeviceId, computer).load();
+      await vi.waitFor(() => expect(computer.remembered?.code).toBe(testDeviceCode));
+    });
+
+    it('gains no time for an expiring code by clearing the browser', async () => {
+      const computer = { remembered: null };
+      await on(testDeviceId, computer).activate(testExpiringCode);
+
+      at('2026-12-22');
+      const licenses = cleared(computer);
+      expect(await licenses.load()).toBeNull();
+      expect(licenses.problem()).toMatchObject({ kind: 'clock' });
+
+      at('2027-07-01');
+      expect(await licenses.load()).toBeNull();
+      expect(licenses.problem()).toMatchObject({ kind: 'expired' });
+    });
+
+    it('does not let the last-seen time creep back with repeated clears', async () => {
+      const computer: { remembered: Remembered | null } = { remembered: null };
+      await on(testDeviceId, computer).activate(testExpiringCode);
+      const first = now;
+
+      at('2026-12-24');
+      expect(await cleared(computer).load()).not.toBeNull();
+      await vi.waitFor(() => expect(localStorage.getItem(licenseSeenKey)).not.toBeNull());
+      expect(JSON.parse(localStorage.getItem(licenseSeenKey)!).at).toBe(first);
+      expect(computer.remembered?.seen?.at).toBe(first);
+    });
+
+    it('uses the remembered code when the one in the browser is spoilt', async () => {
+      const computer = { remembered: null };
+      await on(testDeviceId, computer).activate(testDeviceCode);
+      localStorage.setItem(licenseStorageKey, 'spoilt');
+      TestBed.resetTestingModule();
+      expect(await on(testDeviceId, computer).load()).not.toBeNull();
+    });
   });
 });

@@ -5,7 +5,9 @@ import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { CentreService } from './core/centre.service';
+import { DeviceService } from './core/device';
 import { licenseStorageKey } from './core/license';
+import { DiskCopyService } from './local/copy/disk-copy.service';
 import { Clock } from './shared/clock';
 import {
   provideTestDevice,
@@ -200,5 +202,15 @@ describe('App', () => {
     const el = await render((req) => req.error(new ProgressEvent('error')));
 
     expect(el.querySelector('.status')?.getAttribute('data-state')).toBe('offline');
+  });
+
+  it('has the computer remember the code once there is a folder to keep it in', async () => {
+    await render((req) => req.flush({ slug: 'local', name: 'سنتر النور', currency: 'EGP' }));
+    const remember = vi.spyOn(TestBed.inject(DeviceService), 'remember');
+
+    TestBed.inject(DiskCopyService).state.set('on');
+    TestBed.tick();
+
+    await vi.waitFor(() => expect(remember).toHaveBeenCalledWith(testLicenseCode, null, null));
   });
 });

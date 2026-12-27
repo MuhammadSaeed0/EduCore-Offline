@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, OnInit, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, effect, inject, signal, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterOutlet } from '@angular/router';
 import { applyBranding } from './core/branding';
@@ -62,6 +62,12 @@ export class App implements OnInit {
         default: choice?.default ?? 'tabler',
         switcher: centre?.features?.includes(Feature.themeSwitcher) ?? false,
       });
+    });
+    // The folder may be chosen, or allowed again, long after the code was checked.
+    effect(() => {
+      if (this.copies.state() === 'on' && this.licenses.current()) {
+        untracked(() => void this.licenses.keep());
+      }
     });
   }
 

@@ -1,4 +1,5 @@
 import { Injector } from '@angular/core';
+import { testComputer } from '../testing/computer';
 import { testDeviceId } from '../testing/license';
 import {
   DEVICE_KEY_STORE,
@@ -8,6 +9,7 @@ import {
   isDeviceId,
   normalizeDeviceId,
 } from './device';
+import { COMPUTER, Computer } from './computer';
 
 const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -24,10 +26,11 @@ function memoryStore(): DeviceKeyStore & { saved: CryptoKeyPair | null } {
 }
 
 /** A fresh service over the given store, as when the app is opened again. */
-const serviceWith = (store: DeviceKeyStore) =>
+const serviceWith = (store: DeviceKeyStore, computer: Computer | null = null) =>
   Injector.create({
     providers: [
       { provide: DEVICE_KEY_STORE, useValue: store },
+      { provide: COMPUTER, useValue: () => Promise.resolve(computer) },
       { provide: DeviceService, useClass: DeviceService, deps: [] },
     ],
   }).get(DeviceService);
@@ -93,5 +96,132 @@ describe('DeviceService', () => {
       write: () => Promise.resolve(),
     };
     expect(await serviceWith(broken).id()).toBeNull();
+  });
+});
+
+describe('DeviceService on a computer that remembers', () => {
+  const seen = { id: 'a', at: 5 };
+
+  /** A computer activated with "code", and its number. */
+  async function activated() {
+    const computer = testComputer();
+    const store = memoryStore();
+    const device = serviceWith(store, computer);
+    const number = (await device.id())!;
+    await device.remember('code', number, seen);
+    return { computer, store, number };
+  }
+
+  it('remembers the number and the code after the browser is cleared', async () => {
+    const { computer, number } = await activated();
+    const emptied = memoryStore();
+    const device = serviceWith(emptied, computer);
+
+    expect(await device.recall()).toEqual({ device: number, code: 'code', seen });
+    expect(await device.id()).toBe(number);
+    expect(await device.owns(number)).toBe(true);
+    // No second number is made while the first is remembered.
+    expect(emptied.saved).toBeNull();
+  });
+
+  it('still remembers after a second clear and a renewed code', async () => {
+    const { computer, number } = await activated();
+    await serviceWith(memoryStore(), computer).remember('renewed', number, null);
+
+    const device = serviceWith(memoryStore(), computer);
+    expect(await device.recall()).toEqual({ device: number, code: 'renewed', seen: null });
+  });
+
+  it('remembers nothing on another computer, even with the note copied there', async () => {
+    const { computer, number } = await activated();
+    const other = testComputer(computer.note);
+    const device = serviceWith(memoryStore(), other);
+
+    expect(await device.recall()).toBeNull();
+    expect(await device.owns(number)).toBe(false);
+    expect(await device.id()).not.toBe(number);
+  });
+
+  it('does not take the number of another device written into the note', async () => {
+    const mine = await activated();
+    const theirs = await activated();
+    const note = JSON.parse(mine.computer.note!);
+    note.key = JSON.parse(theirs.computer.note!).key;
+    mine.computer.note = JSON.stringify(note);
+
+    expect(await serviceWith(memoryStore(), mine.computer).recall()).toBeNull();
+  });
+
+  it('keeps the browser number working when the note is unreadable, and mends the note', async () => {
+    const { computer, store, number } = await activated();
+    computer.note = '{ half a note';
+    const device = serviceWith(store, computer);
+
+    expect(await device.recall()).toBeNull();
+    expect(await device.id()).toBe(number);
+    await device.remember('code', number, null);
+    expect((await serviceWith(memoryStore(), computer).recall())?.device).toBe(number);
+  });
+
+  it('accepts both numbers when the browser made a new one meanwhile', async () => {
+    const { computer, number } = await activated();
+    const store = memoryStore();
+    const newer = (await serviceWith(store).id())!;
+    const device = serviceWith(store, computer);
+
+    expect(await device.owns(newer)).toBe(true);
+    expect(await device.owns(number)).toBe(true);
+    // Activated again for the newer number: that is the one remembered from now on.
+    await device.remember('newer code', newer, null);
+    expect(await serviceWith(memoryStore(), computer).recall()).toEqual({
+      device: newer,
+      code: 'newer code',
+      seen: null,
+    });
+  });
+
+  it('never fails when the computer cannot be read', async () => {
+    const broken: Computer = {
+      identity: () => Promise.reject(new Error('gone')),
+      kept: () => Promise.reject(new Error('gone')),
+      keep: () => Promise.reject(new Error('gone')),
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const device = serviceWith(memoryStore(), broken);
+
+    const number = await device.id();
+    expect(number).not.toBeNull();
+    await expect(device.remember('code', number, null)).resolves.toBeUndefined();
+    vi.restoreAllMocks();
+  });
+
+  it('does not sign again while nothing about the computer changed', async () => {
+    const { computer, store, number } = await activated();
+    const before = computer.note;
+    await serviceWith(store, computer).remember('code', number, seen);
+    expect(computer.note).toBe(before);
+  });
+
+  it('signs again when the computer changed while the browser still has its key', async () => {
+    const { computer, store, number } = await activated();
+    const upgraded = testComputer(computer.note);
+    const device = serviceWith(store, upgraded);
+    expect(await device.recall()).toBeNull();
+
+    await device.remember('code', number, seen);
+    expect((await serviceWith(memoryStore(), upgraded).recall())?.device).toBe(number);
+  });
+
+  it('writes nothing on a computer it cannot tell from others', async () => {
+    const computer = { ...testComputer(), identity: () => Promise.resolve(null) };
+    const device = serviceWith(memoryStore(), computer);
+    await device.remember('code', (await device.id())!, null);
+    expect(computer.note).toBeNull();
+  });
+
+  it('remembers a code for any device as well', async () => {
+    const computer = testComputer();
+    await serviceWith(memoryStore(), computer).remember('any', null, null);
+    expect((await serviceWith(memoryStore(), computer).recall())?.code).toBe('any');
   });
 });

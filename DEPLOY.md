@@ -50,7 +50,9 @@ Open the `https://<project>.pages.dev` address. Expected:
 3. A code made for that number, with `Activation-Codes.cmd` or with
    `node scripts/license.mjs issue "Name" --device <number> --days 14`, opens the first-run setup,
    and the name appears under it as "نسخة مرخصة لـ …".
-4. In Chrome DevTools → Application → Service Workers, `ngsw-worker.js` is activated.
+4. After choosing a save folder in Settings and clearing the site's data, "اختيار فولدر الحفظ" on the
+   activation page opens the app again with the same code.
+5. In Chrome DevTools → Application → Service Workers, `ngsw-worker.js` is activated.
 
 ## 3. Only paying customers can open the site (Cloudflare Access)
 

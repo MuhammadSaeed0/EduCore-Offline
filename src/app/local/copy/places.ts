@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import { findLauncherMarker, launcherHeaders } from '../../core/launcher';
 import { CopyFile, CopyPlace, copyName } from './disk-copy';
 
 /** Where copies can be kept on this device. A seam so tests need neither a launcher nor a picker. */
@@ -29,9 +30,6 @@ export const COPY_PLACES = new InjectionToken<CopyPlaces>('COPY_PLACES', {
 });
 
 /* The Windows launcher */
-
-/** Any page may send plain requests to this address; only the app's own page can add this header. */
-const launcherHeaders = { 'X-EduCore-Copy': '1', 'ngsw-bypass': '1' };
 
 const launcherPlace: CopyPlace = {
   kind: 'computer',
@@ -66,22 +64,8 @@ async function ask(
   return response;
 }
 
-async function findLauncher(): Promise<CopyPlace | null> {
-  if (location.hostname !== 'localhost') {
-    return null;
-  }
-  // One failed request must not leave a whole session without copies.
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const response = await fetch('/__educore', { cache: 'no-store', headers: launcherHeaders });
-      const marker = (await response.json().catch(() => null)) as { copy?: unknown } | null;
-      return marker?.copy === 1 ? launcherPlace : null;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-    }
-  }
-  return null;
-}
+const findLauncher = async (): Promise<CopyPlace | null> =>
+  (await findLauncherMarker())?.copy === 1 ? launcherPlace : null;
 
 /* A folder the person chooses (Chrome and Edge) */
 

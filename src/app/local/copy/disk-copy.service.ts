@@ -88,14 +88,15 @@ export class DiskCopyService {
     this.state.set('ask');
   }
 
-  /** Lets the person choose the folder. Only from a click. */
-  async choose(): Promise<void> {
+  /** Lets the person choose the folder; false when they changed their mind. Only from a click. */
+  async choose(): Promise<boolean> {
     const folder = await this.places.choose();
     if (folder) {
       this.folder = folder;
       this.folderName.set(folder.name);
       await this.use(folder.place);
     }
+    return folder !== null;
   }
 
   /** Asks the browser to save in the chosen folder again. Only from a click. */

@@ -12,6 +12,11 @@
   the profile the same from one run to the next, or the data would seem lost (it stays under the old
   address or profile).
 
+  The same folder remembers the activation: "activation.json" is the app's own note of its code, and
+  "activation.key" is a key that says which computer this is. Windows seals the key to this computer
+  (DPAPI), and it only ever signs what the app asks it to, so on another computer both files are
+  worth nothing and the app asks for a code there.
+
   Stops by itself a few seconds after the app's window is closed. Opening it again while it runs
   brings the open window to the front.
 
@@ -50,6 +55,8 @@ $logFile = Join-Path $dataFolder ('launcher-{0}.log' -f $Port)
 $pinFile = Join-Path $BrowserProfile 'educore-browser.txt'
 # The copies of the data. Beside the profile, not in it, so clearing or deleting the profile leaves them.
 $copyFolder = $BrowserProfile + '-Data'
+$noteFile = Join-Path $copyFolder 'activation.json'
+$keyFile = Join-Path $copyFolder 'activation.key'
 
 # Keeps a path in one left-to-right piece inside an Arabic message.
 function Format-Path([string]$Path) { [string][char]0x202A + $Path + [char]0x202C }
@@ -375,18 +382,18 @@ function Write-Reply($Response, [int]$Status, [string]$Type, [byte[]]$Body, $Hea
   if (-not $HeadOnly -and $Body.Length -gt 0) { $Response.OutputStream.Write($Body, 0, $Body.Length) }
 }
 
+# Any website open on this computer can send requests to this address. Only the app's own page can
+# add this header: for another site the browser asks leave first (OPTIONS), and gets none.
+function Test-OwnPage($Request) {
+  $origin = $Request.Headers['Origin']
+  return $Request.Headers['X-EduCore-Copy'] -eq '1' -and (-not $origin -or $origin -eq $url.TrimEnd('/'))
+}
+
 # The copies of the data (src/app/local/copy/ in the app): /__educore/copy lists them, and
 # /__educore/copy/<name> reads (GET), saves (PUT) or removes (DELETE) one.
 function Send-CopyReply($Request, $Response, [string]$Path) {
   $noStore = @{ 'Cache-Control' = 'no-store' }
   $utf8 = [Text.Encoding]::UTF8
-  # Any website open on this computer can send requests to this address. Only the app's own page can
-  # add this header: for another site the browser asks leave first (OPTIONS), and gets none.
-  $origin = $Request.Headers['Origin']
-  if ($Request.Headers['X-EduCore-Copy'] -ne '1' -or ($origin -and $origin -ne $url.TrimEnd('/'))) {
-    Write-Reply $Response 403 'text/plain; charset=utf-8' ($utf8.GetBytes('Forbidden')) $noStore $false
-    return
-  }
   if ($Path -eq '/__educore/copy') {
     $items = @()
     if ($Request.HttpMethod -eq 'GET' -and [IO.Directory]::Exists($copyFolder)) {
@@ -415,7 +422,7 @@ function Send-CopyReply($Request, $Response, [string]$Path) {
       }
     }
     'PUT' {
-      Save-Copy $file $Request
+      Save-Whole $file $Request.InputStream $Request.ContentLength64
       Write-Reply $Response 200 'application/json; charset=utf-8' ($utf8.GetBytes('{}')) $noStore $false
     }
     'DELETE' {
@@ -435,18 +442,18 @@ function Send-CopyReply($Request, $Response, [string]$Path) {
 
 # Writes the whole file beside the old one, makes sure it reached the disk, and only then puts it in
 # the old one's place: a power cut leaves the old copy or the new one, never half a file.
-function Save-Copy([string]$File, $Request) {
+function Save-Whole([string]$File, [IO.Stream]$Content, [long]$Expected) {
   [void][IO.Directory]::CreateDirectory($copyFolder)
   $part = $File + '.part'
   $stream = New-Object IO.FileStream($part, [IO.FileMode]::Create, [IO.FileAccess]::Write)
   try {
-    $Request.InputStream.CopyTo($stream)
+    $Content.CopyTo($stream)
     $stream.Flush($true)
     $size = $stream.Length
   } finally { $stream.Dispose() }
-  if ($size -lt 1 -or ($Request.ContentLength64 -ge 0 -and $size -ne $Request.ContentLength64)) {
+  if ($size -lt 1 -or ($Expected -ge 0 -and $size -ne $Expected)) {
     [IO.File]::Delete($part)
-    throw 'the copy did not arrive whole'
+    throw 'the file did not arrive whole'
   }
   # An antivirus or a sync program may hold the file for a moment.
   for ($attempt = 1; ; $attempt++) {
@@ -464,6 +471,86 @@ function Save-Copy([string]$File, $Request) {
   }
 }
 
+# The activation (src/app/core/computer.ts in the app): /__educore/activation reads (GET) or saves
+# (PUT) the app's note, and /__educore/activation/sign (POST) signs 32 bytes with this computer's key.
+function Send-ActivationReply($Request, $Response, [string]$Path) {
+  $noStore = @{ 'Cache-Control' = 'no-store' }
+  $utf8 = [Text.Encoding]::UTF8
+  $action = $Request.HttpMethod
+  if ($Path -ne '/__educore/activation') { $action += ' sign' }
+  switch -CaseSensitive ($action) {
+    'GET' {
+      if ([IO.File]::Exists($noteFile)) {
+        Write-Reply $Response 200 'application/json; charset=utf-8' ([IO.File]::ReadAllBytes($noteFile)) $noStore $false
+      } else {
+        Write-Reply $Response 404 'text/plain; charset=utf-8' ($utf8.GetBytes('Not found')) $noStore $false
+      }
+    }
+    'PUT' {
+      $size = $Request.ContentLength64
+      if ($size -lt 1 -or $size -gt 8192) {
+        Write-Reply $Response 400 'text/plain; charset=utf-8' ($utf8.GetBytes('Bad size')) $noStore $false
+        return
+      }
+      Save-Whole $noteFile $Request.InputStream $size
+      Write-Reply $Response 200 'application/json; charset=utf-8' ($utf8.GetBytes('{}')) $noStore $false
+    }
+    'POST sign' {
+      if ($Request.ContentLength64 -ne 32) {
+        Write-Reply $Response 400 'text/plain; charset=utf-8' ($utf8.GetBytes('Bad size')) $noStore $false
+        return
+      }
+      $challenge = (New-Object IO.BinaryReader $Request.InputStream).ReadBytes(32)
+      $key = Get-ComputerKey
+      $signer = New-Object Security.Cryptography.ECDsaCng $key
+      try {
+        $signer.HashAlgorithm = [Security.Cryptography.CngAlgorithm]::Sha256
+        $signature = $signer.SignData($challenge)
+      } finally { $signer.Dispose() }
+      # The blob is an 8-byte header, then the point's X and Y; 4 marks a plain point.
+      $blob = $key.Export([Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob)
+      $point = [byte[]](@(4) + $blob[8..71])
+      $reply = '{{"key":"{0}","signature":"{1}"}}' -f [Convert]::ToBase64String($point), [Convert]::ToBase64String($signature)
+      Write-Reply $Response 200 'application/json; charset=utf-8' ($utf8.GetBytes($reply)) $noStore $false
+    }
+    default {
+      Write-Reply $Response 405 'text/plain; charset=utf-8' ($utf8.GetBytes('Method not allowed')) $noStore $false
+    }
+  }
+}
+
+# The key that says which computer this is, made the first time. Sealed to the computer and not to
+# the Windows user, so a reset Windows password does not lose it.
+$script:computerKey = $null
+function Get-ComputerKey {
+  if ($script:computerKey) { return $script:computerKey }
+  Add-Type -AssemblyName System.Security
+  $scope = [Security.Cryptography.DataProtectionScope]::LocalMachine
+  $format = [Security.Cryptography.CngKeyBlobFormat]::EccPrivateBlob
+  $purpose = [Text.Encoding]::UTF8.GetBytes('EduCore Offline activation')
+  if ([IO.File]::Exists($keyFile)) {
+    # A file that cannot be read now (an antivirus holding it) is an error, not a reason for a new key.
+    $sealed = [IO.File]::ReadAllBytes($keyFile)
+    try {
+      $plain = [Security.Cryptography.ProtectedData]::Unprotect($sealed, $purpose, $scope)
+      $script:computerKey = [Security.Cryptography.CngKey]::Import($plain, $format)
+      return $script:computerKey
+    } catch {
+      # Sealed by another computer, or damaged: it can never open here. Kept aside, not deleted.
+      Write-Log ('the activation key does not open on this computer: ' + $_.Exception.Message)
+      [IO.File]::Move($keyFile, (Join-Path $copyFolder ('activation-old-{0:yyyyMMdd-HHmmssfff}.key' -f (Get-Date))))
+    }
+  }
+  $options = New-Object Security.Cryptography.CngKeyCreationParameters
+  $options.ExportPolicy = [Security.Cryptography.CngExportPolicies]::AllowPlaintextExport
+  # No name, so Windows keeps no copy of it; a plain $null would arrive as an empty name.
+  $made = [Security.Cryptography.CngKey]::Create([Security.Cryptography.CngAlgorithm]::ECDsaP256, [NullString]::Value, $options)
+  $sealed = [Security.Cryptography.ProtectedData]::Protect($made.Export($format), $purpose, $scope)
+  Save-Whole $keyFile (New-Object IO.MemoryStream (, $sealed)) $sealed.Length
+  $script:computerKey = $made
+  return $made
+}
+
 function Send-Reply($Context) {
   $request = $Context.Request
   $response = $Context.Response
@@ -474,23 +561,28 @@ function Send-Reply($Context) {
       Write-Reply $response 403 'text/plain; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes('Forbidden')) @{} $headOnly
       return
     }
-    if ($path -eq '/__educore/copy' -or $path.StartsWith('/__educore/copy/', [StringComparison]::Ordinal)) {
-      Send-CopyReply $request $response $path
+    $isCopy = $path -eq '/__educore/copy' -or $path.StartsWith('/__educore/copy/', [StringComparison]::Ordinal)
+    $isActivation = $path -eq '/__educore/activation' -or $path -eq '/__educore/activation/sign'
+    if (($isCopy -or $isActivation) -and -not (Test-OwnPage $request)) {
+      Write-Reply $response 403 'text/plain; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes('Forbidden')) @{ 'Cache-Control' = 'no-store' } $false
       return
     }
+    if ($isCopy) { Send-CopyReply $request $response $path; return }
+    if ($isActivation) { Send-ActivationReply $request $response $path; return }
     if ($request.HttpMethod -ne 'GET' -and -not $headOnly) {
       Write-Reply $response 405 'text/plain; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes('Method not allowed')) @{ Allow = 'GET, HEAD' } $false
       return
     }
     if ($path -eq '/__educore') {
       if ($request.QueryString['open']) { $script:graceUntil = $clock.Elapsed + [TimeSpan]::FromSeconds(30) }
-      # "copy" tells the app that this launcher keeps copies of its data (older ones do not).
-      $marker = '{"app":"educore-offline","copy":1}'
+      # "copy" tells the app that this launcher keeps copies of its data, and "activation" that it
+      # remembers the activation (older ones do not).
+      $marker = '{"app":"educore-offline","copy":1,"activation":1}'
       # The browser this run watches, for a second start to show. The marker itself must always
       # go out, or that start would take the port for taken by some other program.
       try {
         if ($script:tracked -and -not $script:tracked.HasExited) {
-          $marker = '{"app":"educore-offline","copy":1,"browser":' + $script:tracked.Id + '}'
+          $marker = '{"app":"educore-offline","copy":1,"activation":1,"browser":' + $script:tracked.Id + '}'
         }
       } catch { }
       Write-Reply $response 200 'application/json; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes($marker)) @{ 'Cache-Control' = 'no-store' } $headOnly

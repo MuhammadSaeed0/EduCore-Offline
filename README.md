@@ -50,8 +50,10 @@ fresh start), which is never removed.
   restart; until it is given, a bar above every page says that saving has stopped.
 
 A device with no centre never writes, so an emptied browser cannot empty the copy; its first page
-offers to bring the copy back. Clearing the browser also changes the device's number, so the
-customer needs a new activation code first. The files are not encrypted (nor are backups).
+offers to bring the copy back. The files are not encrypted (nor are backups).
+
+The same folder remembers the activation, so an emptied browser needs no new code (see
+[Activation codes](#activation-codes-seller-only)).
 
 ## Publish
 
@@ -66,14 +68,26 @@ A code can be tied to one device, and it can have a last day:
 
 - **One device.** The activation page shows the device's number, `XXXX-XXXX-XXXX-XXXX`, whose last
   symbol is a check, so a mistyped number is caught. The number comes from a key pair the browser
-  keeps for the app and cannot export, so a code made for it opens no other computer. Clearing the
-  app's site data, a new browser profile or a new computer means a new number and a new code.
+  keeps for the app and cannot export, so a code made for it opens no other computer.
+- **Remembered by the computer.** Once a code works, the device's key signs a note that names this
+  computer, and the note is kept outside the browser as `activation.json` beside the copies of the
+  data. After the browser is cleared the note brings the number and the code back
+  (`src/app/core/device.ts` and `computer.ts`). What names the computer:
+  - _Windows copy:_ a key of the launcher's own, `activation.key`, sealed by Windows to the computer
+    (DPAPI, machine scope). The files copied to another computer open nothing. A new code is needed
+    after the whole `EduCore Offline` folder is deleted or Windows is installed again.
+  - _Website:_ the graphics card's name and the number of processor threads, all a page can see. The
+    customer must have chosen a folder; after a clear they choose it again on the activation page.
+    This is weaker: two computers of the same model with the folder copied between them both open.
+    A changed graphics card or processor together with a cleared browser needs a new code, and so
+    does a browser that hides the graphics card.
 - **A last day.** The code works up to and including that day. From 14 days before, managers see
   a reminder on the home page; a new code goes in the data and licence tab of Settings and leaves
   the data alone. After the last day the app opens on the activation page, with the data kept.
   Setting the computer's clock more than two days behind the last time the app was opened stops it
   until the clock is right again. If a customer's clock was once set ahead by mistake, a new code
-  clears this, because the app remembers that time per code.
+  clears this, because the app remembers that time per code. The computer's note carries it too, so
+  clearing the browser gives an ending code no extra time.
 
 Double-click `Activation-Codes.cmd` (needs Node.js) for a window that makes codes: the customer's
 name, one device or any device, the period, and a note for yourself. It gives the code with a

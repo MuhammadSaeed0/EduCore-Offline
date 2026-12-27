@@ -15,6 +15,7 @@ import { formatDateTime } from '../../shared/format';
               بعد كل تعديل يحفظ البرنامج نسخة من كل البيانات في ملف خارج المتصفح، ومعها نسخة من كل
               يوم عمل لآخر ١٤ يومًا. إذا مُسحت بيانات المتصفح، يعرض عليك البرنامج استرجاعها.
             </p>
+            <p class="muted">{{ activationText() }}</p>
             @if (copy.failed()) {
               <p class="status error" role="alert">تعذر الحفظ. ستُعاد المحاولة تلقائيًا.</p>
             } @else if (copy.savedAt(); as at) {
@@ -45,8 +46,8 @@ import { formatDateTime } from '../../shared/format';
           @case ('choose') {
             <p class="muted">
               البيانات محفوظة داخل المتصفح فقط، ومسح بيانات المتصفح يمسحها. اضغط الزر، واعمل فولدر
-              جديد داخل المستندات، واختره ليحفظ البرنامج نسخة فيه بعد كل تعديل. المتصفح لا يقبل
-              المستندات نفسها ولا سطح المكتب نفسه.
+              جديد داخل المستندات، واختره ليحفظ البرنامج نسخة فيه بعد كل تعديل، ومعها التفعيل.
+              المتصفح لا يقبل المستندات نفسها ولا سطح المكتب نفسه.
             </p>
           }
         }
@@ -73,6 +74,12 @@ export class DiskCopyCardComponent {
   protected readonly copy = inject(DiskCopyService);
   protected readonly error = signal(false);
   protected readonly when = formatDateTime;
+
+  protected activationText(): string {
+    return this.copy.kind() === 'computer'
+      ? 'التفعيل محفوظ على هذا الكمبيوتر أيضًا، فلا تحتاج إلى كود جديد بعد المسح.'
+      : 'التفعيل محفوظ في نفس الفولدر. بعد المسح اختر الفولدر من شاشة التفعيل، فيرجع من غير كود جديد على نفس الكمبيوتر.';
+  }
 
   protected choose(): void {
     this.error.set(false);

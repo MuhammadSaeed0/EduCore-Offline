@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, output, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, output, signal } from '@angular/core';
 import { License, LicenseProblem, LicenseService } from '../../core/license';
 import { DiskCopyService } from '../../local/copy/disk-copy.service';
 import { DeviceNumberComponent } from '../../shared/device-number';
@@ -13,8 +13,9 @@ interface InstallPrompt extends Event {
 /**
  * The very first screen, and the one the app falls back to when its code stops working here
  * (another device, past its last day). It shows this device's number for the seller, takes the
- * code they send, and checks it on this device. It also offers to install the app, so it opens
- * from the desktop without the browser bar.
+ * code they send, and checks it on this device. On the website, where only a click can open the
+ * folder that remembers the activation, it offers to choose that folder again. It also offers to
+ * install the app, so it opens from the desktop without the browser bar.
  */
 @Component({
   selector: 'app-activation-page',
@@ -30,8 +31,8 @@ interface InstallPrompt extends Event {
         }
         @if (copies.copies().length > 0) {
           <p class="status success" role="status" data-copy-safe>
-            بيانات السنتر محفوظة على هذا الكمبيوتر، ويمكنك استرجاعها بعد التفعيل. إذا مُسحت بيانات
-            المتصفح يتغير رقم الجهاز، فاطلب من البائع كودًا جديدًا للرقم الظاهر هنا.
+            بيانات السنتر محفوظة على هذا الكمبيوتر، ويمكنك استرجاعها بعد التفعيل. أرسل الرقم الظاهر
+            هنا إلى البائع ليرسل لك الكود.
           </p>
         }
         <p class="muted">
@@ -57,6 +58,28 @@ interface InstallPrompt extends Event {
 
         <button type="submit" [disabled]="busy()">تفعيل</button>
 
+        @if (canFind()) {
+          <section aria-labelledby="find-activation-title">
+            <h2 id="find-activation-title">استخدمت البرنامج على هذا الكمبيوتر من قبل؟</h2>
+            <p class="muted">
+              إذا كنت اخترت فولدر للحفظ التلقائي، فاختره مرة أخرى ليرجع التفعيل والبيانات من غير كود
+              جديد.
+            </p>
+            @if (findError(); as message) {
+              <p class="status error" role="alert" data-find-error>{{ message }}</p>
+            }
+            <button
+              type="button"
+              class="secondary"
+              data-find-activation
+              [disabled]="busy()"
+              (click)="find()"
+            >
+              اختيار فولدر الحفظ
+            </button>
+          </section>
+        }
+
         @if (installable()) {
           <button type="button" class="secondary install" (click)="install()">
             تثبيت البرنامج على هذا الجهاز
@@ -77,6 +100,11 @@ export class ActivationPage implements OnInit, OnDestroy {
   protected readonly savedProblem = signal<LicenseProblem | null>(this.licenses.problem());
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+  /** The launcher needs no asking: what it remembers was looked up before this screen opened. */
+  protected readonly canFind = computed(
+    () => ['choose', 'ask'].includes(this.copies.state()) || this.copies.kind() === 'folder',
+  );
+  protected readonly findError = signal<string | null>(null);
   protected readonly installable = signal(false);
   protected readonly text = licenseProblemText;
   private prompt: InstallPrompt | null = null;
@@ -109,6 +137,32 @@ export class ActivationPage implements OnInit, OnDestroy {
     } else {
       this.savedProblem.set(null);
       this.error.set(licenseProblemText(result.problem));
+    }
+  }
+
+  /** Looks for the activation in the folder the copies were kept in before the browser was cleared. */
+  protected async find(): Promise<void> {
+    this.findError.set(null);
+    this.busy.set(true);
+    try {
+      if (!(await this.copies.choose())) {
+        return;
+      }
+      const license = await this.licenses.load();
+      if (license) {
+        this.activated.emit(license);
+        return;
+      }
+      this.savedProblem.set(this.licenses.problem());
+      if (!this.licenses.problem()) {
+        this.findError.set(
+          'لا يوجد في هذا الفولدر تفعيل لهذا الكمبيوتر. اختر فولدر آخر، أو اطلب من البائع كودًا للرقم الظاهر هنا.',
+        );
+      }
+    } catch {
+      this.findError.set('تعذر فتح هذا الفولدر. اختر فولدر آخر.');
+    } finally {
+      this.busy.set(false);
     }
   }
 

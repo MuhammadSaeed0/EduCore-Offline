@@ -36,6 +36,10 @@ describe('DiskCopyCardComponent', () => {
     expect(el.textContent).toContain('لا يقبل المستندات نفسها');
   });
 
+  it('says the activation is kept there too', () => {
+    expect(render().el.textContent).toContain('التفعيل');
+  });
+
   it('says so when the chosen folder is refused', async () => {
     const { fixture, el } = render();
     choose.mockRejectedValue(new DOMException('', 'NotAllowedError'));

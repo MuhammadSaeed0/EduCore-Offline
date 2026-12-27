@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Clock } from '../shared/clock';
-import { DeviceService } from './device';
+import { DeviceService, LastSeen } from './device';
 import { licensePublicKey } from './license-key';
 
 /** Who this copy was licensed to and on what terms, as the seller signed it. */
@@ -52,12 +52,24 @@ export class LicenseService {
   /** Why the code saved on this device does not work here; null when it does or there is none. */
   readonly problem = signal<LicenseProblem | null>(null);
 
-  /** Checks the code saved on this device; null when there is none or it does not work here. */
+  /**
+   * Checks the code saved on this device; null when there is none or it does not work here. After
+   * the browser is cleared, the computer still remembers it (DeviceService).
+   */
   async load(): Promise<License | null> {
     const saved = localStorage.getItem(licenseStorageKey);
-    const result = saved ? await this.check(saved) : null;
+    let result = saved ? await this.check(saved) : null;
+    if (!result?.ok) {
+      const kept = (await this.device.recall())?.code;
+      const again = kept && kept !== saved ? await this.check(kept) : null;
+      if (kept && again && (again.ok || !result)) {
+        result = again;
+        localStorage.setItem(licenseStorageKey, kept);
+      }
+    }
     if (result?.ok) {
-      this.markSeen(result.license);
+      await this.markSeen(result.license);
+      void this.keep();
     }
     this.current.set(result?.ok ? result.license : null);
     this.problem.set(result && !result.ok ? result.problem : null);
@@ -70,11 +82,22 @@ export class LicenseService {
     const result = await this.check(cleaned);
     if (result.ok) {
       localStorage.setItem(licenseStorageKey, cleaned);
-      this.markSeen(result.license);
+      await this.markSeen(result.license);
       this.current.set(result.license);
       this.problem.set(null);
+      await this.keep();
     }
     return result;
+  }
+
+  /** Has the computer remember the working code; also once there is a new place to keep it. */
+  async keep(): Promise<void> {
+    const code = localStorage.getItem(licenseStorageKey);
+    const license = code ? await read(code) : null;
+    if (code && license) {
+      const seen = readSeen();
+      await this.device.remember(code, license.device, seen?.id === license.id ? seen : null);
+    }
   }
 
   async check(code: string): Promise<LicenseCheck> {
@@ -83,20 +106,18 @@ export class LicenseService {
       return { ok: false, problem: { kind: 'invalid' } };
     }
     if (license.device) {
-      const here = await this.device.id();
-      if (!here) {
-        return { ok: false, problem: { kind: 'storage' } };
-      }
-      if (here !== license.device) {
-        return { ok: false, problem: { kind: 'device', license } };
+      if (!(await this.device.owns(license.device))) {
+        return (await this.device.id())
+          ? { ok: false, problem: { kind: 'device', license } }
+          : { ok: false, problem: { kind: 'storage' } };
       }
     }
     if (license.expires) {
       if (this.clock.today() > license.expires) {
         return { ok: false, problem: { kind: 'expired', license } };
       }
-      const seen = readSeen();
-      if (seen?.id === license.id && this.clock.now() < seen.at - clockSlackMs) {
+      const seen = await this.lastSeen(license.id);
+      if (seen && this.clock.now() < seen.at - clockSlackMs) {
         const lastSeenUtc = new Date(seen.at).toISOString();
         return { ok: false, problem: { kind: 'clock', license, lastSeenUtc } };
       }
@@ -105,14 +126,19 @@ export class LicenseService {
   }
 
   /** Remembers the latest time an expiring code worked here; it never moves back. */
-  private markSeen(license: License): void {
+  private async markSeen(license: License): Promise<void> {
     if (!license.expires) {
       return;
     }
-    const seen = readSeen();
-    const now = this.clock.now();
-    const at = seen?.id === license.id ? Math.max(seen.at, now) : now;
+    const at = Math.max((await this.lastSeen(license.id))?.at ?? 0, this.clock.now());
     localStorage.setItem(licenseSeenKey, JSON.stringify({ id: license.id, at }));
+  }
+
+  /** Clearing the browser does not reset it: then the computer still remembers it. */
+  private async lastSeen(id: string): Promise<LastSeen | null> {
+    const here = readSeen();
+    const seen = here?.id === id ? here : ((await this.device.recall())?.seen ?? null);
+    return seen?.id === id ? seen : null;
   }
 }
 
@@ -160,7 +186,7 @@ function toLicense(payload: unknown): License | null {
   return { id, name, issued, expires, device };
 }
 
-function readSeen(): { id: string; at: number } | null {
+function readSeen(): LastSeen | null {
   try {
     const seen = JSON.parse(localStorage.getItem(licenseSeenKey) ?? 'null') as {
       id?: unknown;

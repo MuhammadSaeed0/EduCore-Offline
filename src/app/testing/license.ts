@@ -1,5 +1,5 @@
 import { Provider } from '@angular/core';
-import { DeviceService } from '../core/device';
+import { DeviceService, Remembered } from '../core/device';
 
 /**
  * Codes issued with the seller's key for the tests. The version 2 ones cannot open a real copy:
@@ -27,7 +27,25 @@ export const testExpiringCode =
 export const testAnyDeviceCode =
   'EC1.eyJ2IjoyLCJpZCI6ImI5YjZlNGUzLWIxZmEtNDNlMS04ZDgyLTZkMmRkMmE5MGVkNyIsIm5hbWUiOiLYs9mG2KrYsSDYp9mE2KfYrtiq2KjYp9ixIiwiaXNzdWVkIjoiMjAyNi0xMi0yNSIsImV4cGlyZXMiOiIyMDI2LTEyLTI0In0.GN4E6bDQxMEvt4oz1TyrScOaFc-HN1-0AzWhHdhvm-EQnOwrfJNFO6wHGVU9WwqRIu-npnbvPychkpQYurrHaw';
 
-/** This device's number in tests (jsdom has no IndexedDB); null as a browser that cannot keep one. */
-export function provideTestDevice(id: string | null = testDeviceId): Provider {
-  return { provide: DeviceService, useValue: { id: () => Promise.resolve(id) } };
+/**
+ * This device's number in tests (jsdom has no IndexedDB); null as a browser that cannot keep one.
+ * `computer` stands for what the computer remembers outside the browser.
+ */
+export function provideTestDevice(
+  id: string | null = testDeviceId,
+  computer: { remembered: Remembered | null } = { remembered: null },
+): Provider {
+  const device: Pick<DeviceService, 'id' | 'owns' | 'recall' | 'remember'> = {
+    id: () => Promise.resolve(computer.remembered?.device ?? id),
+    owns: (number) => Promise.resolve([id, computer.remembered?.device].includes(number)),
+    recall: () => Promise.resolve(computer.remembered),
+    remember: (code, number, seen) => {
+      const device = number ?? id;
+      if (device) {
+        computer.remembered = { code, device, seen };
+      }
+      return Promise.resolve();
+    },
+  };
+  return { provide: DeviceService, useValue: device };
 }
