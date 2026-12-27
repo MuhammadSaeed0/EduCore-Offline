@@ -219,6 +219,27 @@ describe('DeviceService on a computer that remembers', () => {
     expect(computer.note).toBeNull();
   });
 
+  it('says the code is remembered only once it can come back after a clear', async () => {
+    const { computer, store, number } = await activated();
+    const remembered = async (computer: Computer, keys = store) => {
+      const device = serviceWith(keys, computer);
+      expect(device.remembered()).toBe(false);
+      await device.remember('code', number, null);
+      return device.remembered();
+    };
+
+    expect(await remembered(computer)).toBe(true);
+    expect(await remembered({ ...testComputer(), identity: () => Promise.resolve(null) })).toBe(
+      false,
+    );
+    // Kept in the browser alone: the folder is not chosen yet.
+    expect(await remembered({ ...testComputer(), keep: () => Promise.resolve(false) })).toBe(false);
+    // A new graphics card after the key was lost: the old note cannot be signed for it.
+    const kept = await computer.kept();
+    const changed = { ...testComputer(), kept: () => Promise.resolve(kept) };
+    expect(await remembered(changed, memoryStore())).toBe(false);
+  });
+
   it('remembers a code for any device as well', async () => {
     const computer = testComputer();
     await serviceWith(memoryStore(), computer).remember('any', null, null);

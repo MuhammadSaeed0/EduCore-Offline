@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { DeviceService, Remembered } from '../core/device';
 
 /**
@@ -35,10 +35,11 @@ export function provideTestDevice(
   id: string | null = testDeviceId,
   computer: { remembered: Remembered | null } = { remembered: null },
 ): Provider {
-  const device: Pick<DeviceService, 'id' | 'owns' | 'recall' | 'remember'> = {
+  const device: Pick<DeviceService, 'id' | 'owns' | 'recall' | 'remember' | 'remembered'> = {
     id: () => Promise.resolve(computer.remembered?.device ?? id),
     owns: (number) => Promise.resolve([id, computer.remembered?.device].includes(number)),
     recall: () => Promise.resolve(computer.remembered),
+    remembered: signal(false),
     remember: (code, number, seen) => {
       const device = number ?? id;
       if (device) {

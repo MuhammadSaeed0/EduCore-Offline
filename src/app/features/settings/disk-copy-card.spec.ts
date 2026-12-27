@@ -1,19 +1,21 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { DeviceService } from '../../core/device';
 import { CopyState, DiskCopyService } from '../../local/copy/disk-copy.service';
 import { DiskCopyCardComponent } from './disk-copy-card';
 
 describe('DiskCopyCardComponent', () => {
   const choose = vi.fn();
 
-  function render() {
+  function render(state: CopyState = 'choose', remembered = false) {
     choose.mockReset();
     TestBed.configureTestingModule({
       providers: [
+        { provide: DeviceService, useValue: { remembered: signal(remembered) } },
         {
           provide: DiskCopyService,
           useValue: {
-            state: signal<CopyState>('choose'),
+            state: signal(state),
             kind: signal(null),
             folderName: signal(null),
             savedAt: signal(null),
@@ -36,8 +38,12 @@ describe('DiskCopyCardComponent', () => {
     expect(el.textContent).toContain('لا يقبل المستندات نفسها');
   });
 
-  it('says the activation is kept there too', () => {
-    expect(render().el.textContent).toContain('التفعيل');
+  it('promises that no new code is needed only when the activation is really kept', () => {
+    expect(render('on', true).el.textContent).toContain('التفعيل محفوظ');
+    TestBed.resetTestingModule();
+    const without = render('on', false).el.textContent;
+    expect(without).not.toContain('التفعيل محفوظ');
+    expect(without).toContain('قد تحتاج إلى كود جديد');
   });
 
   it('says so when the chosen folder is refused', async () => {

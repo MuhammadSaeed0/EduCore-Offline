@@ -19,7 +19,8 @@ export interface Computer {
   /** Which computer this is; null when that cannot be told. */
   identity(): Promise<Uint8Array | null>;
   kept(): Promise<KeptNote[]>;
-  keep(note: string, identity: Uint8Array): Promise<void>;
+  /** Whether it is kept outside the browser, where a clear does not reach it. */
+  keep(note: string, identity: Uint8Array): Promise<boolean>;
 }
 
 /** Finds the computer: the Windows launcher when one serves this page, else what a website can do. */
@@ -75,6 +76,7 @@ export const launcherComputer: Computer = {
     if ((await launcherNote()) !== note) {
       await askLauncher('', { method: 'PUT', body: note });
     }
+    return true;
   },
 };
 
@@ -124,9 +126,11 @@ export function websiteComputer(
     },
     keep: async (note, signedFor) => {
       await browser.write({ note, identity: signedFor });
-      if ((await read()) !== note) {
-        await (await folder())?.write(activationFile, new TextEncoder().encode(note));
+      const place = await folder();
+      if (place && (await read()) !== note) {
+        await place.write(activationFile, new TextEncoder().encode(note));
       }
+      return place !== null;
     },
   };
 }

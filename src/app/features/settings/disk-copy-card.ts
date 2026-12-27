@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { DeviceService } from '../../core/device';
 import { DiskCopyService } from '../../local/copy/disk-copy.service';
 import { formatDateTime } from '../../shared/format';
 
@@ -46,8 +47,8 @@ import { formatDateTime } from '../../shared/format';
           @case ('choose') {
             <p class="muted">
               البيانات محفوظة داخل المتصفح فقط، ومسح بيانات المتصفح يمسحها. اضغط الزر، واعمل فولدر
-              جديد داخل المستندات، واختره ليحفظ البرنامج نسخة فيه بعد كل تعديل، ومعها التفعيل.
-              المتصفح لا يقبل المستندات نفسها ولا سطح المكتب نفسه.
+              جديد داخل المستندات، واختره ليحفظ البرنامج نسخة فيه بعد كل تعديل. المتصفح لا يقبل
+              المستندات نفسها ولا سطح المكتب نفسه.
             </p>
           }
         }
@@ -72,10 +73,14 @@ import { formatDateTime } from '../../shared/format';
 })
 export class DiskCopyCardComponent {
   protected readonly copy = inject(DiskCopyService);
+  private readonly device = inject(DeviceService);
   protected readonly error = signal(false);
   protected readonly when = formatDateTime;
 
   protected activationText(): string {
+    if (!this.device.remembered()) {
+      return 'لم يُحفظ التفعيل خارج المتصفح، فقد تحتاج إلى كود جديد إذا مُسحت بيانات المتصفح.';
+    }
     return this.copy.kind() === 'computer'
       ? 'التفعيل محفوظ على هذا الكمبيوتر أيضًا، فلا تحتاج إلى كود جديد بعد المسح.'
       : 'التفعيل محفوظ في نفس الفولدر. بعد المسح اختر الفولدر من شاشة التفعيل، فيرجع من غير كود جديد على نفس الكمبيوتر.';

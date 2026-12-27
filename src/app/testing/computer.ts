@@ -16,6 +16,7 @@ export function testComputer(note: string | null = null): TestComputer {
     },
     async keep(text) {
       this.note = text;
+      return true;
     },
   };
 }

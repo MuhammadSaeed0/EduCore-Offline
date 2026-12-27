@@ -23,7 +23,7 @@ describe('websiteComputer', () => {
 
   it('keeps the note in the browser and in the chosen folder', async () => {
     const { browser, place, computer } = open(1);
-    await computer.keep('note', new Uint8Array([1]));
+    expect(await computer.keep('note', new Uint8Array([1]))).toBe(true);
 
     expect(browser.note?.note).toBe('note');
     expect(text(await place.read(activationFile))).toBe('note');
@@ -53,7 +53,7 @@ describe('websiteComputer', () => {
 
   it('leaves a folder alone without leave to use it', async () => {
     const { place, computer } = open(1, memoryPlace(), false);
-    await computer.keep('note', new Uint8Array([1]));
+    expect(await computer.keep('note', new Uint8Array([1]))).toBe(false);
     expect(await place.read(activationFile)).toBeNull();
   });
 });
@@ -106,7 +106,7 @@ describe('launcherComputer', () => {
     expect(saved).toEqual(['note']);
 
     const again = await serve('note');
-    await launcherComputer.keep('note', again.key);
+    expect(await launcherComputer.keep('note', again.key)).toBe(true);
     expect(again.saved).toEqual([]);
   });
 });

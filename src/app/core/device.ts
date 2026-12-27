@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 import { COMPUTER, Computer, fromBase64, signedBy, toBase64 } from './computer';
 import { deviceStore } from './device-store';
 
@@ -66,6 +66,9 @@ export class DeviceService {
   private computer: Computer | null = null;
   private proven: Proven | null = null;
 
+  /** Whether the activation would come back if the browser were cleared now. */
+  readonly remembered = signal(false);
+
   /** This device's number (16 symbols, no dashes); null when the browser cannot keep it. */
   async id(): Promise<string | null> {
     try {
@@ -104,7 +107,7 @@ export class DeviceService {
       let vouched = known && (number === null || known.device === number) ? known : null;
       const pair = await this.keys(number === null && !vouched);
       const own = pair && (number === null || (await deviceIdOf(pair)) === number) ? pair : null;
-      const here = own ? await computer.identity() : null;
+      const here = await computer.identity();
       // The computer may have changed (a new graphics card): sign again while the key is here.
       if (own && here && !(vouched && sameBytes(vouched.identity, here))) {
         const key = await rawKeyOf(own);
@@ -118,12 +121,15 @@ export class DeviceService {
         };
       }
       if (!vouched) {
+        this.remembered.set(false);
         return;
       }
       const note: Note = { ...vouched.note, code, seen };
-      await computer.keep(JSON.stringify(note), vouched.identity);
+      const outside = await computer.keep(JSON.stringify(note), vouched.identity);
       this.proven = { ...vouched, code, seen, note };
+      this.remembered.set(outside && here !== null && sameBytes(vouched.identity, here));
     } catch (error) {
+      this.remembered.set(false);
       console.error('The computer did not remember the activation', error);
     }
   }
